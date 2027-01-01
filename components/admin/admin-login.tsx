@@ -1,120 +1,166 @@
 "use client"
 
-import type React from "react"
-import { useState } from "react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Label } from "@/components/ui/label"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Shield } from "lucide-react"
+import { useState, type FormEvent } from "react"
+import { Fingerprint, Gem, KeyRound, LoaderCircle, ShieldCheck } from "lucide-react"
+import type { AdminSession } from "@/lib/admin-auth"
 
 interface AdminLoginProps {
-  onLogin: (email: string, password: string) => Promise<void>
+  onSignInWithPasskey: () => Promise<AdminSession>
+  onSignInWithPin: (pin: string) => Promise<AdminSession>
   initialError?: string
 }
 
-export function AdminLogin({ onLogin, initialError = "" }: AdminLoginProps) {
-  const [email, setEmail] = useState("")
-  const [password, setPassword] = useState("")
+export function AdminLogin({
+  onSignInWithPasskey,
+  onSignInWithPin,
+  initialError = "",
+}: AdminLoginProps) {
   const [error, setError] = useState(initialError)
   const [isLoading, setIsLoading] = useState(false)
+  const [pin, setPin] = useState("")
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const signInWithPasskey = async () => {
+    if (isLoading) return
     setIsLoading(true)
     setError("")
-
-    if (!email.trim() || !password) {
-      setError("Enter your admin email and password.")
-      setIsLoading(false)
-      return
-    }
-
     try {
-      await onLogin(email, password)
-    } catch (error) {
-      setError(error instanceof Error ? error.message : "Admin sign-in failed.")
+      await onSignInWithPasskey()
+    } catch (signInError) {
+      setError(
+        signInError instanceof Error
+          ? signInError.message
+          : "Passkey sign-in couldn't be completed. Try again.",
+      )
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const signInWithPin = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (isLoading || !/^\d{6}$/.test(pin)) return
+    setIsLoading(true)
+    setError("")
+    try {
+      await onSignInWithPin(pin)
+    } catch (signInError) {
+      setError(
+        signInError instanceof Error
+          ? signInError.message
+          : "PIN sign-in couldn't be completed. Try again.",
+      )
     } finally {
       setIsLoading(false)
     }
   }
 
   return (
-    <div className="black-diamond-surface grid min-h-screen place-items-center p-4">
-      <Card className="dashboard-card w-full max-w-md p-2">
-        <CardHeader className="text-center">
-          <div className="flex justify-center mb-4">
-            <div className="rounded-2xl bg-primary/15 p-3">
-            <Shield className="h-8 w-8 text-primary" />
+    <main className="access-gate admin-passkey-gate rgb-grid">
+      <div className="access-gate__aurora" aria-hidden="true" />
+      <div className="access-gate__grain" aria-hidden="true" />
+      <div className="access-gate__grid" aria-hidden="true" />
+      <header className="access-gate__header">
+        <div className="access-gate__identity">
+          <div className="access-gate__mark" aria-hidden="true">
+            <Gem size={19} strokeWidth={1.4} />
+          </div>
+          <div>
+            <p className="access-gate__wordmark">BLACK DIAMOND</p>
+            <p className="access-gate__descriptor">ADMINISTRATOR ACCESS</p>
+          </div>
+        </div>
+        <div className="access-gate__status"><span /> PASSKEY / PIN</div>
+      </header>
+
+      <section className="access-gate__content" aria-label="Administrator sign-in">
+        <div className="access-gate__showcase">
+          <div className="access-gate__eyebrow"><span>BD / ADMIN</span><i /> INVITE ONLY</div>
+          <h1 className="access-gate__title">Your access.<br /><em>Your control.</em></h1>
+          <p className="access-gate__intro-copy">
+            PIN access is limited to the enrolled first Super Admin account.
+          </p>
+          <div className="access-gate__trust">
+            <div><Fingerprint /><span>DEVICE PASSKEY</span></div>
+            <i />
+            <div><ShieldCheck /><span>SERVER VERIFIED</span></div>
+            <i />
+            <div><KeyRound /><span>6-DIGIT ADMIN PIN</span></div>
+          </div>
+        </div>
+
+        <div className="access-gate__portal">
+          <div className="access-gate__panel-wrap">
+            <div className="access-gate__panel">
+              <div className="access-gate__crown" aria-hidden="true">
+                <Fingerprint size={28} strokeWidth={1.4} />
+              </div>
+              <div className="access-gate__panel-top">
+                <span className="access-gate__panel-kicker">ADMIN SIGN IN<i /></span>
+                <ShieldCheck size={16} />
+              </div>
+              <h2>SIGN IN SECURELY</h2>
+              <p className="access-gate__panel-copy">
+                Use your registered passkey or the configured six-digit admin PIN.
+              </p>
+
+              {error && (
+                <p className="access-gate__error" role="alert">{error}</p>
+              )}
+
+              <button
+                className="access-gate__submit"
+                type="button"
+                onClick={() => void signInWithPasskey()}
+                disabled={isLoading}
+              >
+                {isLoading
+                  ? <><LoaderCircle className="access-gate__spinner" size={16} /> VERIFYING PASSKEY</>
+                  : <>CONTINUE WITH PASSKEY <Fingerprint size={17} /></>}
+              </button>
+
+              <div className="my-5 flex items-center gap-3 text-[10px] tracking-[0.2em] text-muted-foreground">
+                <span className="h-px flex-1 bg-border" /> OR USE ADMIN PIN <span className="h-px flex-1 bg-border" />
+              </div>
+              <form onSubmit={(event) => void signInWithPin(event)} className="space-y-3">
+                <label htmlFor="admin-pin" className="sr-only">Six-digit administrator PIN</label>
+                <input
+                  id="admin-pin"
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
+                  value={pin}
+                  onChange={(event) => setPin(event.target.value.replace(/\D/g, "").slice(0, 6))}
+                  placeholder="6 DIGITS"
+                  aria-label="Six-digit administrator PIN"
+                  className="w-full rounded-md border border-border bg-background px-4 py-3 text-center font-mono text-xl tracking-[0.5em] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  required
+                />
+                <button
+                  className="access-gate__submit"
+                  type="submit"
+                  disabled={isLoading || !/^\d{6}$/.test(pin)}
+                >
+                  {isLoading
+                    ? <><LoaderCircle className="access-gate__spinner" size={16} /> VERIFYING PIN</>
+                    : <>CONTINUE WITH PIN <KeyRound size={17} /></>}
+                </button>
+              </form>
+
+              <div className="access-gate__panel-footer">
+                <ShieldCheck size={13} /> ENROLLED SUPER ADMIN ONLY <span /> SESSION EXPIRES IN 8 HOURS
+              </div>
             </div>
           </div>
-          <CardTitle className="text-2xl font-semibold text-foreground">
-            Admin sign in
-          </CardTitle>
-          <CardDescription className="text-muted-foreground">
-            Sign in with a Firebase account provisioned for administrator access.
-          </CardDescription>
-        </CardHeader>
+        </div>
+      </section>
 
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="email" className="text-foreground">
-                Admin email
-              </Label>
-              <Input
-                id="email"
-                type="email"
-                autoComplete="username"
-                value={email}
-                disabled={isLoading}
-                onChange={(e) => setEmail(e.target.value)}
-                className="bg-background/70"
-                placeholder="admin@example.com"
-                required
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="password" className="text-foreground">
-                Password
-              </Label>
-              <Input
-                id="password"
-                type="password"
-                value={password}
-                disabled={isLoading}
-                onChange={(e) => setPassword(e.target.value)}
-                className="bg-background/70"
-                placeholder="Enter password"
-                required
-              />
-            </div>
-
-            {error && (
-              <Alert className="border-destructive/30 bg-destructive/10">
-                <AlertDescription className="text-destructive text-sm">{error}</AlertDescription>
-              </Alert>
-            )}
-
-            <Button
-              type="submit"
-              disabled={isLoading}
-              className="w-full"
-            >
-              {isLoading ? (
-                <div className="flex items-center gap-2">
-                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary/30 border-t-primary"></div>
-                  Authenticating…
-                </div>
-              ) : (
-                "Sign in"
-              )}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
-    </div>
+      <footer className="access-gate__footer">
+        <div className="access-gate__footer-brand"><Gem size={14} /> <strong>BLACK DIAMOND</strong></div>
+        <div className="access-gate__footer-powered"><i /> SECURE ADMIN ACCESS <i /></div>
+        <div className="access-gate__version">AUTH <span>PIN / PASSKEY</span></div>
+      </footer>
+    </main>
   )
 }

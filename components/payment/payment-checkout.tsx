@@ -81,7 +81,7 @@ export function PaymentCheckout() {
 
   if (!isHydrated) {
     return (
-      <main className="black-diamond-surface min-h-screen bg-background text-foreground">
+      <main className="black-diamond-surface payment-checkout rgb-grid min-h-screen bg-background text-foreground">
         <div className="mx-auto max-w-3xl px-4 py-8">
           <Card className="dashboard-card grid min-h-32 place-items-center p-6 text-center">
             <p className="text-sm text-muted-foreground" role="status">Loading payment details…</p>

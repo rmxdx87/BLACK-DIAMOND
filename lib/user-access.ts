@@ -1,5 +1,6 @@
 import { ref, set, onValue, type Database } from "firebase/database"
 import { database } from "./firebase"
+import { isFirebaseClientDataSyncEnabled } from "./firebase-client-sync"
 
 export interface AccessUser {
   id: string
@@ -7,6 +8,7 @@ export interface AccessUser {
   accessCode: string
   status: "active" | "restricted" | "terminated"
   createdAt: string
+  expiresAt?: number
   lastLogin?: string
   loginCount: number
   isOnline: boolean
@@ -18,6 +20,7 @@ export interface UserSession {
   accessCode: string
   loginTime: string
   isActive: boolean
+  expiresAt?: number
 }
 
 export class UserAccessManager {
@@ -40,7 +43,7 @@ export class UserAccessManager {
    */
   static startRealtimeSync(): () => void {
     if (typeof window === "undefined") return () => {}
-    if (!this.database) {
+    if (!isFirebaseClientDataSyncEnabled() || !this.database) {
       console.warn("[v0] Firebase not initialized - user access will be local only")
       return () => {}
     }
@@ -89,7 +92,7 @@ export class UserAccessManager {
     window.dispatchEvent(new CustomEvent("usersUpdated", { detail: users }))
 
     // Persist globally to Firebase so every device stays in sync
-    if (this.database && !this.applyingRemote) {
+    if (isFirebaseClientDataSyncEnabled() && this.database && !this.applyingRemote) {
       const usersRef = ref(this.database, this.FIREBASE_PATH)
       set(usersRef, users).catch((error) => {
         console.error("[v0] Error saving users to Firebase:", error)
@@ -97,7 +100,11 @@ export class UserAccessManager {
     }
   }
 
-  static addUser(name: string, accessCode: string): AccessUser {
+  static addUser(name: string, accessCode: string, expiresAt?: number): AccessUser {
+    if (expiresAt !== undefined && (!Number.isSafeInteger(expiresAt) || expiresAt <= Date.now())) {
+      throw new Error("Choose a future expiry date for this user.")
+    }
+
     const users = this.getUsers()
     const newUser: AccessUser = {
       id: `user_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
@@ -105,6 +112,7 @@ export class UserAccessManager {
       accessCode,
       status: "active",
       createdAt: new Date().toISOString(),
+      ...(expiresAt !== undefined ? { expiresAt } : {}),
       loginCount: 0,
       isOnline: false,
     }
@@ -135,6 +143,9 @@ export class UserAccessManager {
     if (!user) return null
     if (user.status === "terminated") return null
     if (user.status === "restricted") return null
+    if (user.expiresAt !== undefined && (!Number.isSafeInteger(user.expiresAt) || user.expiresAt <= Date.now())) {
+      return null
+    }
 
     return user
   }
@@ -159,6 +170,7 @@ export class UserAccessManager {
       accessCode: user.accessCode,
       loginTime: new Date().toISOString(),
       isActive: true,
+      ...(user.expiresAt !== undefined ? { expiresAt: user.expiresAt } : {}),
     }
 
     localStorage.setItem(this.SESSION_KEY, JSON.stringify(session))
@@ -181,7 +193,10 @@ export class UserAccessManager {
         return null
       }
 
-      return session
+      return {
+        ...session,
+        ...(user.expiresAt !== undefined ? { expiresAt: user.expiresAt } : {}),
+      }
     } catch (error) {
       console.error("Error reading user session:", error)
       this.logoutUser()
@@ -192,7 +207,14 @@ export class UserAccessManager {
   static logoutUser(): void {
     if (typeof window === "undefined") return
 
-    const session = this.getCurrentSession()
+    let session: UserSession | null = null
+    try {
+      const stored = localStorage.getItem(this.SESSION_KEY)
+      session = stored ? JSON.parse(stored) : null
+    } catch (error) {
+      console.error("Error reading user session during logout:", error)
+    }
+
     if (session) {
       // Mark user as offline
       const users = this.getUsers()

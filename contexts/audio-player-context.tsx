@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react"
 import { onValue, ref } from "firebase/database"
+import { Music2 } from "lucide-react"
 import { database } from "@/lib/firebase"
 import {
   describeYouTubePlayerError,
@@ -509,10 +510,18 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
         <aside
           ref={stageRef}
           aria-label="Admin broadcast music presentation"
-          className="music-glass-shell music-rgb-shell fixed bottom-20 right-3 z-40 w-[min(460px,calc(100vw-2.5rem))] overflow-hidden rounded-3xl p-3 shadow-2xl backdrop-blur-2xl sm:bottom-5 sm:right-5 sm:p-4"
+          data-playing={isPlaying}
+          className="bd-broadcast-player music-glass-shell music-rgb-shell relative z-10 mx-auto my-6 mb-28 w-[min(560px,calc(100vw-2.5rem))] overflow-hidden rounded-2xl p-3 shadow-2xl backdrop-blur-2xl sm:p-4"
         >
-          <div className="music-stage-media relative overflow-hidden rounded-2xl border border-white/10 bg-black/30">
-            {broadcast.mediaType === "video" ? (
+          <div className="bd-broadcast-player__header">
+            <span>BLACK DIAMOND · SHARED SOUNDSTAGE</span>
+            <span className={`bd-broadcast-player__live ${isPlaying ? "is-playing" : ""}`}>
+              <span aria-hidden="true" />
+              {isPlaying ? "ON AIR" : "STANDBY"}
+            </span>
+          </div>
+          {broadcast.mediaType === "video" ? (
+            <div className="music-stage-media relative overflow-hidden rounded-xl border border-white/10 bg-black/30">
               <video
                 key={broadcast.mediaKey}
                 ref={videoRef}
@@ -544,7 +553,9 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
                   setPlaybackError("The authorized video source could not be played.")
                 }}
               />
-            ) : broadcast.mediaType === "youtube-video" || broadcast.mediaType === "youtube-playlist" ? (
+            </div>
+          ) : broadcast.mediaType === "youtube-video" || broadcast.mediaType === "youtube-playlist" ? (
+            <div className="music-stage-media relative overflow-hidden rounded-xl border border-white/10 bg-black/30">
               <div className="music-stage-youtube-frame relative aspect-video min-h-50 w-full overflow-hidden">
                 <div
                   ref={youtubeHostRef}
@@ -566,26 +577,27 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
                   />
                 ) : null}
               </div>
-            ) : broadcast.artworkUrl ? (
+            </div>
+          ) : null}
+
+          <div className="bd-broadcast-player__track flex items-center justify-between gap-3 px-1 pb-1 pt-3">
+            {broadcast.mediaType === "audio" && (
               <div
-                role="img"
-                aria-label={broadcast.title ? `${broadcast.title} artwork` : "Admin-selected music artwork"}
-                className="music-stage-artwork aspect-video max-h-[34vh] min-h-50 w-full bg-cover bg-center"
-                style={{ backgroundImage: `linear-gradient(90deg, rgba(13, 9, 20, .84), rgba(13, 9, 20, .15)), url("${broadcast.artworkUrl}")` }}
-              />
-            ) : (
-              <div className="music-stage-artwork music-stage-abstract flex aspect-video max-h-[34vh] min-h-50 items-center justify-center">
-                <div className="music-orbit" aria-hidden="true"><span /><span /><span /></div>
+                role={broadcast.artworkUrl ? "img" : undefined}
+                aria-label={broadcast.artworkUrl ? (broadcast.title ? `${broadcast.title} artwork` : "Admin-selected music artwork") : undefined}
+                className={`bd-broadcast-player__art grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl border border-white/10 text-fuchsia-100 ${broadcast.artworkUrl ? "music-stage-artwork bg-cover bg-center" : "bg-white/5"}`}
+                style={broadcast.artworkUrl ? {
+                  backgroundImage: `linear-gradient(135deg, rgba(13, 9, 20, .18), rgba(13, 9, 20, .6)), url("${broadcast.artworkUrl}")`,
+                } : undefined}
+              >
+                {!broadcast.artworkUrl && <Music2 className="h-5 w-5" aria-hidden="true" />}
               </div>
             )}
-          </div>
-
-          <div className="flex items-center justify-between gap-3 px-1 pb-1 pt-3">
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div className="mb-1.5 flex items-center gap-2">
                 <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${isPlaying ? "bg-fuchsia-300 shadow-[0_0_12px_rgba(232,121,249,.95)]" : "bg-white/35"}`} />
-                <p className="truncate text-[9px] font-semibold uppercase tracking-[0.2em] text-fuchsia-100/80">
-                  {isPlaying ? "Admin broadcast live" : broadcast.playbackState === "stopped" ? "Broadcast stopped" : "Admin broadcast paused"}
+                <p className="truncate text-[9px] font-semibold uppercase tracking-[0.14em] text-fuchsia-100/80">
+                  {isPlaying ? "Admin broadcast live" : broadcast.playbackState === "stopped" ? "Broadcast stopped" : "Broadcast paused"}
                 </p>
               </div>
               {broadcast.title && <h2 className="truncate text-sm font-semibold tracking-wide text-white">{broadcast.title}</h2>}

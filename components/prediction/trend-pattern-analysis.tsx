@@ -435,13 +435,14 @@ export function TrendPatternAnalysis({ results }: { results: GameResult[] }) {
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
               <AccuracyCard label="Number Top 1" metric={activeBacktest.numberTop1} />
               <AccuracyCard label="Number Top 3" metric={activeBacktest.numberTop3} />
+              <AccuracyCard label="Number Top 4" metric={activeBacktest.numberTop4} />
               <AccuracyCard label="Colour membership" metric={activeBacktest.colourTop1Membership} />
               <AccuracyCard label="BIG / SMALL" metric={activeBacktest.sizeTop1} />
             </div>
             <div className="mt-3 rounded-xl border border-slate-100 bg-slate-50 p-3">
               <p className="text-[10px] font-bold text-slate-700">Number frequency baseline comparison</p>
               <p className="mt-1 text-[10px] text-slate-600">
-                Top 1 {formatPercent(activeBacktest.numberFrequencyBaselineTop1.accuracy)} · Top 3 {formatPercent(activeBacktest.numberFrequencyBaselineTop3.accuracy)} · {activeBacktest.evaluatedForecasts} evaluated / {activeBacktest.skippedForecasts} skipped forecasts
+                Top 1 {formatPercent(activeBacktest.numberFrequencyBaselineTop1.accuracy)} · Top 3 {formatPercent(activeBacktest.numberFrequencyBaselineTop3.accuracy)} · Top 4 {formatPercent(activeBacktest.numberFrequencyBaselineTop4.accuracy)} · {activeBacktest.evaluatedForecasts} evaluated / {activeBacktest.skippedForecasts} skipped forecasts
               </p>
             </div>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">

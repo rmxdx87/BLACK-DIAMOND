@@ -9,7 +9,12 @@ export const PlatformAuditEventSchema = z.object({
   permission: z.enum(ADMIN_PERMISSIONS as [typeof ADMIN_PERMISSIONS[number], ...typeof ADMIN_PERMISSIONS[number][]]),
   method: z.enum(["POST", "PATCH", "DELETE"]),
   path: z.string().max(240).refine(
-    (path) => path.startsWith("/api/admin/platform/") || path === "/api/admin/accounts",
+    (path) =>
+      path.startsWith("/api/admin/platform/") ||
+      path === "/api/admin/accounts" ||
+      path === "/api/admin/access-codes" ||
+      path.startsWith("/api/admin/access-codes/") ||
+      path === "/api/admin/appearance",
   ),
   requestedAt: z.number().int().positive(),
   completedAt: z.number().int().positive().nullable(),

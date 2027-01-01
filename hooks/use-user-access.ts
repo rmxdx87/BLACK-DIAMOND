@@ -111,11 +111,30 @@ export function useUserAccess() {
     }
   }, [loadCurrentUser, loadUsers])
 
+  useEffect(() => {
+    const expiresAt = currentUser?.expiresAt
+    if (expiresAt === undefined) return
+
+    let timeoutId: number
+    const checkExpiry = () => {
+      const remaining = expiresAt - Date.now()
+      if (remaining <= 0) {
+        UserAccessManager.logoutUser()
+        return
+      }
+
+      timeoutId = window.setTimeout(checkExpiry, Math.min(remaining, 2_147_483_647))
+    }
+
+    timeoutId = window.setTimeout(checkExpiry, Math.min(expiresAt - Date.now(), 2_147_483_647))
+    return () => window.clearTimeout(timeoutId)
+  }, [currentUser?.expiresAt])
+
   const login = useCallback((accessCode: string): { success: boolean; error?: string; user?: UserSession } => {
     const session = UserAccessManager.loginUser(accessCode)
 
     if (!session) {
-      return { success: false, error: "Invalid or inactive access code" }
+      return { success: false, error: "This access code isn't active or doesn't match. Check it and try again." }
     }
 
     setCurrentUser(session)
@@ -128,9 +147,9 @@ export function useUserAccess() {
   }, [])
 
   const addUser = useCallback(
-    (name: string, accessCode?: string): AccessUser => {
+    (name: string, accessCode?: string, expiresAt?: number): AccessUser => {
       const code = accessCode || UserAccessManager.generateUniqueAccessCode()
-      const user = UserAccessManager.addUser(name, code)
+      const user = UserAccessManager.addUser(name, code, expiresAt)
       loadUsers()
       return user
     },

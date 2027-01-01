@@ -75,7 +75,7 @@ export function DynamicGamePrediction({ gameId, sessionId }: DynamicGamePredicti
   ]
 
   return (
-    <Card className="dashboard-card min-w-0">
+    <Card className="dynamic-prediction-card dashboard-card min-w-0">
       <CardHeader className="flex flex-row items-center justify-between gap-2 p-3 sm:p-5">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-primary">Next round</p>
@@ -103,9 +103,9 @@ export function DynamicGamePrediction({ gameId, sessionId }: DynamicGamePredicti
             </div>
             <div className="space-y-2 rounded-lg border border-border/70 bg-background/40 p-3">
               {numberCandidates.length > 0 && (
-                <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
+                <div className="dynamic-prediction-candidates grid grid-cols-4 gap-1.5 sm:gap-2">
                   {numberCandidates.slice(0, 4).map((number, index) => (
-                    <div key={`${number}-${index}`} className="rounded-lg border border-border/70 bg-background/50 px-1.5 py-2 text-center">
+                    <div key={`${number}-${index}`} className={`dynamic-prediction-candidate rounded-lg border border-border/70 bg-background/50 px-1.5 py-2 text-center ${index === 0 ? "dynamic-prediction-candidate--lead" : ""}`}>
                       <p className="text-[9px] text-muted-foreground">#{index + 1}</p>
                       <p className="text-xl font-bold">{number}</p>
                     </div>

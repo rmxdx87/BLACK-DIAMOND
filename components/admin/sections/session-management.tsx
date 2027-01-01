@@ -147,7 +147,7 @@ export function SessionManagement() {
         { method: "POST", body: JSON.stringify({ sessionId: session.sessionId }) },
       )
       if (result.test.success) setNotice(`Session API verified for period ${result.test.mappedPeriod}.`)
-      else setError(`${result.test.errorCategory ?? "API"}: ${result.test.errorMessage ?? "Connection failed."}`)
+      else setError("The session source couldn't be reached or returned unexpected data. Review its settings and try again.")
       await loadGames()
     } catch (testError) {
       setError(testError instanceof Error ? testError.message : "Session API test failed.")

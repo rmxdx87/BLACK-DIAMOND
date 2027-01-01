@@ -30,6 +30,8 @@ export function UserManagement() {
   const [showAddUser, setShowAddUser] = useState(false)
   const [newUserName, setNewUserName] = useState("")
   const [newUserCode, setNewUserCode] = useState("")
+  const [newUserExpiry, setNewUserExpiry] = useState("")
+  const [formError, setFormError] = useState("")
   const [selectedUser, setSelectedUser] = useState<AccessUser | null>(null)
   const [showUserDetails, setShowUserDetails] = useState(false)
 
@@ -74,11 +76,31 @@ export function UserManagement() {
   const handleAddUser = () => {
     if (!newUserName.trim()) return
 
-    const code = newUserCode.trim() || generateAccessCode()
-    addUser(newUserName.trim(), code)
-    setNewUserName("")
-    setNewUserCode("")
-    setShowAddUser(false)
+    setFormError("")
+    try {
+      const code = newUserCode.trim() || generateAccessCode()
+      let expiresAt: number | undefined
+      if (newUserExpiry) {
+        const [year, month, day] = newUserExpiry.split("-").map(Number)
+        const selectedDate = new Date(year, month - 1, day)
+        if (
+          selectedDate.getFullYear() !== year ||
+          selectedDate.getMonth() !== month - 1 ||
+          selectedDate.getDate() !== day
+        ) {
+          throw new Error("Choose a valid expiry date.")
+        }
+        expiresAt = new Date(year, month - 1, day + 1).getTime()
+      }
+
+      addUser(newUserName.trim(), code, expiresAt)
+      setNewUserName("")
+      setNewUserCode("")
+      setNewUserExpiry("")
+      setShowAddUser(false)
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : "Could not create the user.")
+    }
   }
 
   const handleStatusChange = (userId: string, newStatus: AccessUser["status"]) => {
@@ -257,7 +279,21 @@ export function UserManagement() {
                   maxLength={8}
                 />
               </div>
+              <div>
+                <label className="block text-green-400 font-mono text-sm mb-2" htmlFor="new-user-expiry">
+                  Code expires on (optional)
+                </label>
+                <Input
+                  id="new-user-expiry"
+                  type="date"
+                  value={newUserExpiry}
+                  onChange={(e) => setNewUserExpiry(e.target.value)}
+                  className="bg-black/50 border-green-500 text-green-400 font-mono focus:border-green-300 focus:ring-green-300/20"
+                />
+                <p className="mt-1 text-xs text-green-300/60">The code remains valid through the selected day.</p>
+              </div>
             </div>
+            {formError && <p role="alert" className="text-sm text-red-400">{formError}</p>}
             <div className="flex gap-3">
               <Button
                 onClick={handleAddUser}
@@ -314,6 +350,11 @@ export function UserManagement() {
                         </div>
                         <div className="text-green-300/70 font-mono text-sm">
                           Code: {user.accessCode} | Logins: {user.loginCount} | Created: {formatDate(user.createdAt)}
+                        </div>
+                        <div className="text-green-300/50 font-mono text-xs">
+                          {user.expiresAt !== undefined
+                            ? `Code expires: ${new Date(user.expiresAt - 1).toLocaleDateString()}`
+                            : "Code does not expire"}
                         </div>
                         {user.lastLogin && (
                           <div className="text-green-300/50 font-mono text-xs">
@@ -431,6 +472,14 @@ export function UserManagement() {
                     {getStatusIcon(selectedUser.status)}
                     {selectedUser.status.toUpperCase()}
                   </Badge>
+                </div>
+                <div>
+                  <label className="block text-green-400 font-mono text-sm mb-1">Access Code Expiry</label>
+                  <div className="text-green-300 font-mono text-sm">
+                    {selectedUser.expiresAt !== undefined
+                      ? new Date(selectedUser.expiresAt - 1).toLocaleDateString()
+                      : "Does not expire"}
+                  </div>
                 </div>
               </div>
               <div className="space-y-3">

@@ -99,14 +99,14 @@ export function APIManagement() {
       const responseTime = Date.now() - startTime
 
       if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`)
+        throw new Error("The source returned an unsuccessful response.")
       }
 
       const data = await response.json()
 
       // Validate response format
       if (!data || typeof data !== "object") {
-        throw new Error("Invalid response format: Not a JSON object")
+        throw new Error("The source returned unexpected data.")
       }
 
       return {
@@ -114,12 +114,12 @@ export function APIManagement() {
         responseTime,
         data: data,
       }
-    } catch (error) {
+    } catch {
       const responseTime = Date.now() - startTime
       return {
         success: false,
         responseTime,
-        error: error instanceof Error ? error.message : "Unknown error occurred",
+        error: "We couldn't connect to this source. Check the address and try again.",
       }
     }
   }

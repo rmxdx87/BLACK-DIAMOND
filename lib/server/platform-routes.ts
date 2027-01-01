@@ -2,11 +2,13 @@ import "server-only"
 
 import { NextResponse } from "next/server"
 import {
+  AdminAuthenticationServiceError,
   AdminAuthorizationError,
   requireAdmin,
   type AdminPermission,
   type VerifiedAdmin,
 } from "./admin-auth"
+import { AdminAssignmentError } from "./admin-assignments"
 import { FirebaseAdminConfigurationError } from "./firebase-admin"
 import { PlatformStoreError } from "./platform-store"
 import { beginPlatformAuditEvent, finishPlatformAuditEvent, PlatformAuditError } from "./platform-audit"
@@ -53,6 +55,15 @@ export async function withPlatformAdmin(
     return response
   } catch (error) {
     if (error instanceof AdminAuthorizationError) {
+      return NextResponse.json({ error: error.message }, { status: error.status })
+    }
+    if (error instanceof AdminAssignmentError) {
+      return NextResponse.json({ error: error.message }, { status: error.status })
+    }
+    if (error instanceof AdminAuthenticationServiceError) {
+      console.error("[Admin access] Session verification failed.", {
+        code: error.diagnosticCode,
+      })
       return NextResponse.json({ error: error.message }, { status: error.status })
     }
     if (error instanceof FirebaseAdminConfigurationError) {

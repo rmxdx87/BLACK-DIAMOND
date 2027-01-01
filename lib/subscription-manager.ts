@@ -1,5 +1,6 @@
 import { ref, set, onValue, type Database } from "firebase/database"
 import { database } from "./firebase"
+import { isFirebaseClientDataSyncEnabled } from "./firebase-client-sync"
 
 export type SubscriptionTier = "free" | "basic" | "premium" | "vip"
 
@@ -46,7 +47,7 @@ export class SubscriptionManager {
    */
   static startRealtimeSync(): () => void {
     if (typeof window === "undefined") return () => {}
-    if (!this.database) {
+    if (!isFirebaseClientDataSyncEnabled() || !this.database) {
       console.warn("[v0] Firebase not initialized - subscriptions will be local only")
       return () => {}
     }
@@ -145,7 +146,7 @@ export class SubscriptionManager {
 
     // Persist globally to Firebase so every device (and the purchasing user)
     // stays in sync in real time.
-    if (this.database && !this.applyingRemote) {
+    if (isFirebaseClientDataSyncEnabled() && this.database && !this.applyingRemote) {
       const subsRef = ref(this.database, this.FIREBASE_PATH)
       set(subsRef, subscriptions).catch((error) => {
         console.error("[v0] Error saving subscriptions to Firebase:", error)
@@ -182,7 +183,7 @@ export class SubscriptionManager {
       tier,
       features: { ...this.TIER_FEATURES[tier] },
       startDate,
-      endDate,
+      ...(endDate !== undefined ? { endDate } : {}),
       isActive: true,
       autoRenew: false,
     }

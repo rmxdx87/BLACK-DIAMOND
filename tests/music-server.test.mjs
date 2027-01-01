@@ -17,7 +17,7 @@ function waitForServer(socket) {
   })
 }
 
-test("music server serves a built-in catalog and accepts the default admin password", async () => {
+test("music server serves its catalog without the removed password login flow", async () => {
   const server = new MusicServer(3311)
   server.start()
 
@@ -28,17 +28,31 @@ test("music server serves a built-in catalog and accepts the default admin passw
 
   try {
     await waitForServer(socket)
-    await new Promise((resolve, reject) => {
-      socket.once("admin:authenticated", resolve)
-      socket.once("admin:auth-failed", (message) => reject(new Error(String(message))))
-      socket.emit("admin:auth", { adminId: "admin-1", password: "blackdiamond-admin" })
+    let authenticated = false
+    socket.once("admin:authenticated", () => {
+      authenticated = true
     })
+    socket.emit("admin:auth", { adminId: "admin-1", password: "any-value" })
+    socket.emit("player:play", { musicId: "track-aurora" })
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    assert.equal(authenticated, false)
+
+    const stateResponse = await fetch("http://localhost:3311/api/player/state")
+    assert.equal(stateResponse.status, 200)
+    assert.equal((await stateResponse.json()).currentMusic, null)
 
     const response = await fetch("http://localhost:3311/api/music/all")
     assert.equal(response.status, 200)
     const payload = await response.json()
     assert.ok(Array.isArray(payload) && payload.length > 0)
     assert.equal(payload[0].title.length > 0, true)
+
+    const mutationResponse = await fetch("http://localhost:3311/api/music", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ title: "Not saved" }),
+    })
+    assert.equal(mutationResponse.status, 404)
   } finally {
     socket.close()
     await new Promise((resolve) => server["httpServer"].close(resolve))

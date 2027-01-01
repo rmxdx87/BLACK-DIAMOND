@@ -29,7 +29,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
     }
 
     if (!database) {
-      setError('Firebase database not initialized. Please check your environment variables.')
+      setError('Live data is temporarily unavailable. Please try again later.')
       console.warn('[v0] Firebase database is not initialized')
       return
     }
@@ -55,7 +55,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
           console.log('[v0] Connected to Firebase Realtime Database')
         } else {
           setIsConnected(false)
-          setError('Disconnected from Firebase')
+          setError("We couldn't connect to live data. Check your connection and try again.")
         }
       })
 
@@ -66,8 +66,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         stopSubscriptionSync()
       }
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Unknown error'
-      setError(errorMessage)
+      setError("We couldn't connect to live data. Please try again shortly.")
       console.error('[v0] Firebase connection error:', err)
     }
   }, [])

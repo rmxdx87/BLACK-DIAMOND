@@ -130,7 +130,7 @@ export const GameRecordSchema = gameFieldsSchema.extend({
   createdAt: z.number().int().nonnegative(),
   updatedAt: z.number().int().nonnegative(),
   apiStatus: z.enum(["unknown", "connected", "error"]),
-  lastSuccessfulSyncAt: z.number().int().nonnegative().nullable(),
+  lastSuccessfulSyncAt: z.number().int().nonnegative().nullable().default(null),
   latestResult: z.object({
     periodId: z.string().min(1).max(160),
     result: z.unknown(),
@@ -161,7 +161,7 @@ export const SessionRecordSchema = sessionFieldsSchema.extend({
   createdAt: z.number().int().nonnegative(),
   updatedAt: z.number().int().nonnegative(),
   apiStatus: z.enum(["unknown", "connected", "error"]),
-  lastSuccessfulSyncAt: z.number().int().nonnegative().nullable(),
+  lastSuccessfulSyncAt: z.number().int().nonnegative().nullable().default(null),
   latestResult: z.object({
     periodId: z.string().min(1).max(160),
     result: z.unknown(),

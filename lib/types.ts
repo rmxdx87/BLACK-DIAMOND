@@ -55,6 +55,10 @@ export interface PredictionCandidateSnapshot {
   historicalSampleCount: number
   signalAgreement: number | null
   calibratedConfidence: number | null
+  estimatedProbability?: number
+  probabilityInterval?: readonly [number, number]
+  evidenceStatus?: "STRONG HISTORICAL EVIDENCE" | "MODERATE EVIDENCE" | "LOW EVIDENCE" | "INSUFFICIENT DATA" | "MODEL DISAGREEMENT" | "NO RELIABLE SIGNAL"
+  evidenceReasons?: readonly string[]
 }
 
 export interface GameStats {

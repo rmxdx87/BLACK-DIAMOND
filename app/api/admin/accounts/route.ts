@@ -1,99 +1,99 @@
 import { NextResponse } from "next/server"
-import { getAdminRole, getDefaultAdminPermissions } from "@/lib/platform/admin-permissions"
-import { CreateAdminAccountSchema } from "@/lib/platform/admin-account-schema"
-import { getFirebaseAdminAuth } from "@/lib/server/firebase-admin"
+import {
+  CreateAdminAccountSchema,
+} from "@/lib/platform/admin-account-schema"
+import { getDefaultAdminPermissions } from "@/lib/platform/admin-permissions"
+import {
+  createAdminInvitation,
+  listAdminAssignments,
+} from "@/lib/server/admin-assignments"
+import { recordAdminAccessAuditEvent } from "@/lib/server/admin-access-codes"
 import { readPlatformJson, withPlatformAdmin } from "@/lib/server/platform-routes"
 
 export const runtime = "nodejs"
 
-function getErrorCode(error: unknown): string | null {
-  if (!error || typeof error !== "object" || !("code" in error)) return null
-  return typeof error.code === "string" ? error.code : null
+function toPublicAccount(assignment: Awaited<ReturnType<typeof listAdminAssignments>>[number]) {
+  return {
+    adminId: assignment.adminId,
+    uid: assignment.adminId,
+    email: assignment.email,
+    displayName: assignment.displayName,
+    role: assignment.role,
+    permissions: assignment.permissions,
+    status: assignment.status,
+    passkeyCount: Object.keys(assignment.passkeys).length,
+    passkeys: Object.values(assignment.passkeys).map((passkey) => ({
+      createdAt: passkey.createdAt,
+      lastUsedAt: passkey.lastUsedAt ?? null,
+      deviceType: passkey.deviceType,
+      backedUp: passkey.backedUp,
+    })),
+    createdBy: assignment.createdBy,
+    createdAt: assignment.createdAt,
+    updatedAt: assignment.updatedAt,
+    approvedBy: assignment.approvedBy ?? null,
+    approvedAt: assignment.approvedAt ?? null,
+  }
 }
 
 export async function GET(request: Request) {
-  return withPlatformAdmin(request, "manage_admin_accounts", async () => {
-    const searchParams = new URL(request.url).searchParams
-    const pageToken = searchParams.get("pageToken") ?? undefined
-    if (pageToken && pageToken.length > 2048) {
-      return NextResponse.json({ error: "The page token is invalid." }, { status: 400 })
+  return withPlatformAdmin(request, "manage_admin_accounts", async (actor) => {
+    if (actor.role !== "super_admin") {
+      return NextResponse.json({ error: "Super Admin access is required." }, { status: 403 })
     }
-
-    const result = await getFirebaseAdminAuth().listUsers(100, pageToken)
-    const accounts = result.users.flatMap((user) => {
-      const role = getAdminRole(user.customClaims?.role)
-      if (!role) return []
-      return [{
-        uid: user.uid,
-        email: user.email ?? "",
-        displayName: user.displayName ?? "",
-        role,
-        disabled: user.disabled,
-      }]
-    })
-
+    const accounts = await listAdminAssignments()
     return NextResponse.json(
-      { accounts, nextPageToken: result.pageToken ?? null },
+      { accounts: accounts.map(toPublicAccount), nextPageToken: null },
       { headers: { "Cache-Control": "no-store" } },
     )
   })
 }
 
 export async function POST(request: Request) {
-  return withPlatformAdmin(request, "manage_admin_accounts", async () => {
-    const body = await readPlatformJson(request)
-    const parsed = CreateAdminAccountSchema.safeParse(body)
+  return withPlatformAdmin(request, "manage_admin_accounts", async (actor) => {
+    if (actor.role !== "super_admin") {
+      return NextResponse.json({ error: "Super Admin access is required." }, { status: 403 })
+    }
+    const parsed = CreateAdminAccountSchema.safeParse(await readPlatformJson(request))
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Provide a valid email, display name, password of at least 12 characters, and role." },
+        { error: "Provide a valid email, display name, role, and role-allowed permissions." },
         { status: 400 },
       )
     }
 
-    const auth = getFirebaseAdminAuth()
-    let account
-    try {
-      account = await auth.createUser({
-        email: parsed.data.email,
-        displayName: parsed.data.displayName,
-        password: parsed.data.password,
-      })
-    } catch (error) {
-      const code = getErrorCode(error)
-      if (code === "auth/email-already-exists") {
-        return NextResponse.json({ error: "An account with this email already exists." }, { status: 409 })
-      }
-      if (code === "auth/invalid-email" || code === "auth/invalid-password") {
-        return NextResponse.json({ error: "The email or password does not meet Firebase requirements." }, { status: 400 })
-      }
-      throw error
+    const result = await createAdminInvitation(actor.uid, {
+      ...parsed.data,
+      permissions: parsed.data.permissions ??
+        getDefaultAdminPermissions(parsed.data.role),
+    })
+    await recordAdminAccessAuditEvent({
+      action: "admin_invited",
+      actorUid: actor.uid,
+      targetUid: result.assignment.adminId,
+      codeHash: null,
+      outcome: "success",
+      reason: "admin_invited",
+      createdAt: Date.now(),
+    })
+    const origin = request.headers.get("origin")
+    if (!origin) {
+      return NextResponse.json(
+        { error: "The invitation link could not be created for this request." },
+        { status: 403 },
+      )
     }
-
-    try {
-      await auth.setCustomUserClaims(account.uid, {
-        role: parsed.data.role,
-        platformPermissions: getDefaultAdminPermissions(parsed.data.role),
-      })
-    } catch (error) {
-      try {
-        await auth.deleteUser(account.uid)
-      } catch (cleanupError) {
-        console.error("[Admin accounts] Unable to remove an account after role provisioning failed:", cleanupError)
-      }
-      throw error
-    }
-
+    const inviteUrl = new URL(
+      `/admin/enroll?token=${encodeURIComponent(result.invitationToken)}`,
+      origin,
+    ).toString()
     return NextResponse.json(
       {
-        account: {
-          uid: account.uid,
-          email: account.email ?? "",
-          displayName: account.displayName ?? "",
-          role: parsed.data.role,
-          disabled: account.disabled,
-        },
+        account: toPublicAccount(result.assignment),
+        inviteUrl,
+        expiresAt: result.assignment.invitationExpiresAt,
       },
-      { status: 201 },
+      { status: 201, headers: { "Cache-Control": "no-store" } },
     )
   })
 }

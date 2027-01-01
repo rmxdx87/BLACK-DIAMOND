@@ -333,7 +333,7 @@ export async function updatePlatformGame(gameId: string, input: unknown): Promis
     slug: current.data.slug,
     apiStatus: sourceConfigChanged ? "unknown" : current.data.apiStatus,
     lastSuccessfulSyncAt: sourceConfigChanged ? null : current.data.lastSuccessfulSyncAt,
-    latestResult: sourceConfigChanged ? null : current.data.latestResult,
+    latestResult: sourceConfigChanged ? null : current.data.latestResult ?? null,
     updatedAt: Date.now(),
   })
   if (!updated.success) {
@@ -467,7 +467,7 @@ export async function updatePlatformSession(
     ...patch.data,
     apiStatus: apiConfigChanged ? "unknown" : current.data.apiStatus,
     lastSuccessfulSyncAt: apiConfigChanged ? null : current.data.lastSuccessfulSyncAt,
-    latestResult: apiConfigChanged ? null : current.data.latestResult,
+    latestResult: apiConfigChanged ? null : current.data.latestResult ?? null,
     updatedAt: Date.now(),
   })
   if (!updated.success) {

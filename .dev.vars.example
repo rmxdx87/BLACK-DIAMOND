@@ -1,0 +1,13 @@
+# Copy to .dev.vars for local Wrangler preview. This file contains placeholders only.
+NEXTJS_ENV=development
+
+# Configure the Firebase Admin SDK with local development credentials.
+FIREBASE_ADMIN_PROJECT_ID=rmx-247
+FIREBASE_ADMIN_DATABASE_URL=https://rmx-247-default-rtdb.firebaseio.com
+FIREBASE_ADMIN_SERVICE_ACCOUNT_JSON=REPLACE_WITH_COMPACT_SERVICE_ACCOUNT_JSON
+
+# Server-only six-digit PIN for the enrolled bootstrap Super Admin.
+ADMIN_LOGIN_PIN=REPLACE_WITH_SIX_DIGIT_PIN
+
+# Keep the Express/Socket.IO music server on a separate Node.js host.
+MUSIC_SERVER_URL=https://your-node-music-service.example

@@ -1,89 +1,162 @@
 import "server-only"
 
+import { readFileSync } from "node:fs"
 import {
-  applicationDefault,
   cert,
   getApps,
   initializeApp,
-  type ServiceAccount,
 } from "firebase-admin/app"
 import { getAuth } from "firebase-admin/auth"
 import { getDatabase } from "firebase-admin/database"
+import {
+  DEFAULT_FIREBASE_PROJECT_ID,
+  FirebaseProjectMismatchError,
+  resolveFirebaseProjectId,
+} from "../firebase-project"
+import {
+  LOCAL_FIREBASE_EMULATOR_PROJECT_ID,
+  LOCAL_FIREBASE_DATABASE_URL,
+  validateLocalFirebaseAdminConfiguration,
+} from "../firebase-emulator-config"
+import { FirebaseAdminConfigurationError } from "./admin-auth-core"
+import { parseFirebaseAdminServiceAccount } from "./firebase-admin-config"
+export { FirebaseAdminConfigurationError } from "./admin-auth-core"
 
 const APP_NAME = "black-diamond-admin"
 
-export class FirebaseAdminConfigurationError extends Error {
-  constructor(message: string) {
-    super(message)
-    this.name = "FirebaseAdminConfigurationError"
-  }
-}
-
-function getServiceAccount(): ServiceAccount | undefined {
+function getServiceAccount() {
   const raw = process.env.FIREBASE_ADMIN_SERVICE_ACCOUNT_JSON
-  if (!raw) return undefined
+  if (raw?.trim()) return parseFirebaseAdminServiceAccount(raw)
 
-  let parsed: unknown
+  const credentialsPath = process.env.GOOGLE_APPLICATION_CREDENTIALS?.trim()
+  if (!credentialsPath || process.env.NODE_ENV === "production") return undefined
+
+  let credentialsJson: string
   try {
-    parsed = JSON.parse(raw)
+    credentialsJson = readFileSync(credentialsPath, "utf8")
   } catch {
     throw new FirebaseAdminConfigurationError(
-      "FIREBASE_ADMIN_SERVICE_ACCOUNT_JSON must contain valid JSON.",
+      "GOOGLE_APPLICATION_CREDENTIALS could not be read in this Node.js environment.",
     )
   }
 
-  if (
-    !parsed ||
-    typeof parsed !== "object" ||
-    !("project_id" in parsed) ||
-    !("client_email" in parsed) ||
-    !("private_key" in parsed) ||
-    typeof parsed.project_id !== "string" ||
-    typeof parsed.client_email !== "string" ||
-    typeof parsed.private_key !== "string"
-  ) {
-    throw new FirebaseAdminConfigurationError(
-      "The Firebase service account JSON is missing required fields.",
-    )
-  }
-
-  return parsed as ServiceAccount
+  return parseFirebaseAdminServiceAccount(credentialsJson)
 }
 
 function getFirebaseAdminApp() {
-  const existing = getApps().find((app) => app.name === APP_NAME)
-  if (existing) return existing
+  const emulatorMode = process.env.FIREBASE_EMULATOR_MODE === "true"
+  const publicEmulatorMode =
+    process.env.NEXT_PUBLIC_FIREBASE_EMULATOR_MODE === "true"
+
+  if (emulatorMode) {
+    const configError = validateLocalFirebaseAdminConfiguration({
+      projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.trim(),
+      authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN?.trim(),
+      databaseURL: process.env.FIREBASE_ADMIN_DATABASE_URL?.trim(),
+      adminProjectId: process.env.FIREBASE_ADMIN_PROJECT_ID?.trim(),
+      gcloudProjectId: process.env.GCLOUD_PROJECT?.trim(),
+      googleCloudProjectId: process.env.GOOGLE_CLOUD_PROJECT?.trim(),
+      authEmulatorHost: process.env.FIREBASE_AUTH_EMULATOR_HOST?.trim(),
+      databaseEmulatorHost: process.env.FIREBASE_DATABASE_EMULATOR_HOST?.trim(),
+      serviceAccountJson: process.env.FIREBASE_ADMIN_SERVICE_ACCOUNT_JSON,
+      credentialsPath: process.env.GOOGLE_APPLICATION_CREDENTIALS,
+    })
+    if (configError) {
+      throw new FirebaseAdminConfigurationError(
+        `Firebase emulator configuration error: ${configError}`,
+      )
+    }
+
+    const existing = getApps().find((app) => app.name === APP_NAME)
+    if (existing) {
+      if (
+        existing.options.projectId !== LOCAL_FIREBASE_EMULATOR_PROJECT_ID ||
+        existing.options.databaseURL !== LOCAL_FIREBASE_DATABASE_URL
+      ) {
+        throw new FirebaseAdminConfigurationError(
+          "The initialized Firebase Admin app is not using the local emulator project.",
+        )
+      }
+      return existing
+    }
+
+    return initializeApp(
+      {
+        projectId: LOCAL_FIREBASE_EMULATOR_PROJECT_ID,
+        databaseURL: LOCAL_FIREBASE_DATABASE_URL,
+      },
+      APP_NAME,
+    )
+  }
+
+  if (publicEmulatorMode) {
+    throw new FirebaseAdminConfigurationError(
+      "Firebase client emulator mode is enabled without server emulator mode.",
+    )
+  }
+  if (
+    process.env.FIREBASE_AUTH_EMULATOR_HOST ||
+    process.env.FIREBASE_DATABASE_EMULATOR_HOST
+  ) {
+    throw new FirebaseAdminConfigurationError(
+      "Firebase emulator hosts require explicit server emulator mode.",
+    )
+  }
 
   const serviceAccount = getServiceAccount()
-  const serviceAccountProjectId = (
-    serviceAccount as (ServiceAccount & { project_id?: string }) | undefined
-  )?.project_id
-  const projectId =
-    process.env.FIREBASE_ADMIN_PROJECT_ID?.trim() ||
-    serviceAccount?.projectId ||
-    serviceAccountProjectId ||
-    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.trim() ||
-    process.env.GOOGLE_CLOUD_PROJECT?.trim()
+  let projectId: string
+  try {
+    projectId = resolveFirebaseProjectId({
+      clientProjectId:
+        process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.trim() || DEFAULT_FIREBASE_PROJECT_ID,
+      adminProjectId: process.env.FIREBASE_ADMIN_PROJECT_ID,
+      serviceAccountProjectId: serviceAccount?.projectId,
+      googleCloudProjectId: process.env.GOOGLE_CLOUD_PROJECT,
+    })
+  } catch (error) {
+    if (!(error instanceof FirebaseProjectMismatchError)) throw error
+    throw new FirebaseAdminConfigurationError(
+      "Firebase Admin and client project IDs must match.",
+    )
+  }
+
+  const existing = getApps().find((app) => app.name === APP_NAME)
+  if (existing) {
+    if (existing.options.projectId !== projectId) {
+      throw new FirebaseAdminConfigurationError(
+        "The initialized Firebase Admin app uses a different project.",
+      )
+    }
+    return existing
+  }
+
   const databaseURL = (
     process.env.FIREBASE_ADMIN_DATABASE_URL?.trim() ||
     process.env.NEXT_PUBLIC_FIREBASE_DATABASE_URL?.trim() ||
     (projectId ? `https://${projectId}-default-rtdb.firebaseio.com` : "")
   ).replace(/\/+$/, "")
 
-  if (!projectId) {
+  if (!serviceAccount) {
     throw new FirebaseAdminConfigurationError(
-      "Firebase Admin requires a project ID. Set FIREBASE_ADMIN_PROJECT_ID or configure it in the service account.",
+      "FIREBASE_ADMIN_SERVICE_ACCOUNT_JSON is required for Firebase Admin initialization.",
     )
   }
 
-  const credential = serviceAccount ? cert(serviceAccount) : applicationDefault()
+  let credential
+  try {
+    credential = cert(serviceAccount)
+  } catch {
+    throw new FirebaseAdminConfigurationError(
+      "Firebase Admin credentials are invalid or unavailable.",
+    )
+  }
 
   try {
     return initializeApp({ credential, databaseURL, projectId }, APP_NAME)
   } catch (error) {
     if (error instanceof FirebaseAdminConfigurationError) throw error
     throw new FirebaseAdminConfigurationError(
-      "Firebase Admin could not initialize. Configure a service account or Application Default Credentials.",
+      "Firebase Admin could not initialize. Configure a valid service account.",
     )
   }
 }

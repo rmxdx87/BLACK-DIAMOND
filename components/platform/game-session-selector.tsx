@@ -44,7 +44,7 @@ export function GameSessionSelector({
   }
 
   return (
-    <section className="dashboard-card space-y-2.5 p-3 sm:p-4" aria-label="Game and session selector">
+    <section className="game-session-selector dashboard-card space-y-2.5 p-3 sm:p-4" aria-label="Game and session selector">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Game &amp; session</h2>
         <Button type="button" variant="outline" size="icon" className="h-8 w-8" aria-label="Refresh game catalog" onClick={() => void refresh()} disabled={isLoading}>

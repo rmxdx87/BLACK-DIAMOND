@@ -124,9 +124,15 @@ test("loads cached results when Realtime Database omits a null source timestamp"
     lastSuccessfulSyncAt: 2,
     latestResult: { periodId: "p1", result: "1", fetchedAt: 2 },
   })
+  const gameWithoutSyncTimestamp = { ...gameRecord }
+  const sessionWithoutSyncTimestamp = { ...sessionRecord }
+  delete gameWithoutSyncTimestamp.lastSuccessfulSyncAt
+  delete sessionWithoutSyncTimestamp.lastSuccessfulSyncAt
 
   assert.equal(gameRecord.latestResult?.timestamp, null)
   assert.equal(sessionRecord.latestResult?.timestamp, null)
+  assert.equal(GameRecordSchema.parse(gameWithoutSyncTimestamp).lastSuccessfulSyncAt, null)
+  assert.equal(SessionRecordSchema.parse(sessionWithoutSyncTimestamp).lastSuccessfulSyncAt, null)
 })
 
 test("rejects unsafe API origins and unsupported adapter assignments", () => {

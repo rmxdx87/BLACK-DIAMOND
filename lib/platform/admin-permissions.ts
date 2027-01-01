@@ -12,6 +12,7 @@ export type AdminPermission =
   | "view_audit_logs"
   | "manage_user_game_availability"
   | "manage_admin_accounts"
+  | "manage_appearance"
 
 export const ADMIN_PERMISSIONS: AdminPermission[] = [
   "view_games",
@@ -25,6 +26,7 @@ export const ADMIN_PERMISSIONS: AdminPermission[] = [
   "view_audit_logs",
   "manage_user_game_availability",
   "manage_admin_accounts",
+  "manage_appearance",
 ]
 
 export const ADMIN_ROLE_PERMISSIONS: AdminPermission[] = [
@@ -35,6 +37,7 @@ export const ADMIN_ROLE_PERMISSIONS: AdminPermission[] = [
   "manage_api_configs",
   "publish_predictions",
   "switch_prediction_mode",
+  "manage_appearance",
 ]
 
 export const VIEWER_PERMISSIONS: AdminPermission[] = [

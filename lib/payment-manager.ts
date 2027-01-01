@@ -1,5 +1,6 @@
 import { ref, set, onValue, type Database } from "firebase/database"
 import { database } from "./firebase"
+import { isFirebaseClientDataSyncEnabled } from "./firebase-client-sync"
 import type { SubscriptionTier } from "./subscription-manager"
 
 export type PaymentMethodType = "upi" | "bank" | "qr" | "crypto" | "wallet" | "other"
@@ -122,7 +123,7 @@ export class PaymentManager {
     localStorage.setItem(this.STORAGE_KEY, JSON.stringify(next))
     window.dispatchEvent(new CustomEvent("paymentConfigUpdated", { detail: next }))
 
-    if (this.database && !this.applyingRemote) {
+    if (isFirebaseClientDataSyncEnabled() && this.database && !this.applyingRemote) {
       const configRef = ref(this.database, this.FIREBASE_PATH)
       set(configRef, next).catch((error) => {
         console.error("[v0] Error saving payment config to Firebase:", error)
@@ -140,7 +141,7 @@ export class PaymentManager {
    */
   static startRealtimeSync(): () => void {
     if (typeof window === "undefined") return () => {}
-    if (!this.database) {
+    if (!isFirebaseClientDataSyncEnabled() || !this.database) {
       console.warn("[v0] Firebase not initialized - payment config will be local only")
       return () => {}
     }

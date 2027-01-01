@@ -4,18 +4,20 @@ import { readPlatformJson, withPlatformAdmin } from "@/lib/server/platform-route
 
 export const runtime = "nodejs"
 
-interface RouteContext {
-  params: Promise<{ gameId: string }>
-}
-
-export async function GET(request: Request, context: RouteContext) {
+export async function GET(
+  request: Request,
+  context: RouteContext<"/api/admin/platform/games/[gameId]/sessions">,
+) {
   return withPlatformAdmin(request, "view_games", async () => {
     const { gameId } = await context.params
     return NextResponse.json({ sessions: await listPlatformSessions(gameId) })
   })
 }
 
-export async function POST(request: Request, context: RouteContext) {
+export async function POST(
+  request: Request,
+  context: RouteContext<"/api/admin/platform/games/[gameId]/sessions">,
+) {
   return withPlatformAdmin(request, "manage_sessions", async () => {
     const { gameId } = await context.params
     const session = await createPlatformSession(gameId, await readPlatformJson(request))

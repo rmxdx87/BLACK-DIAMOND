@@ -16,6 +16,10 @@ interface DisplayCandidate {
   historicalSampleCount: number
   signalAgreement: number | null
   calibratedConfidence: number | null
+  estimatedProbability?: number
+  probabilityInterval?: readonly [number, number]
+  evidenceStatus?: PredictionCandidateSnapshot["evidenceStatus"]
+  evidenceReasons?: readonly string[]
 }
 
 interface PredictionDisplayProps {
@@ -118,18 +122,25 @@ export function PredictionDisplay({
   const analyzedRecordCount = analysis?.includedRecordCount ?? statisticalPrediction?.totalRecords
 
   return (
-    <section className="w-full min-w-0 rounded-2xl border border-border bg-card/80 p-3 shadow-xl shadow-black/10 sm:p-5" aria-label="Prediction">
+    <section className="prediction-elite-card w-full min-w-0 rounded-2xl border border-border bg-card/80 p-3 shadow-xl shadow-black/10 sm:p-5" aria-label="Prediction">
+      <div className="prediction-elite-card__masthead mb-4 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-primary">BLACK DIAMOND · Live forecast</p>
+        <span className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/8 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-wider text-primary">
+          <span className={`h-1.5 w-1.5 rounded-full ${isAnalyzing ? "animate-pulse bg-amber-300" : "bg-emerald-300"}`} />
+          {isAnalyzing ? "Updating" : executionStatus === "SUCCESS" ? "Analysis ready" : "Evidence review"}
+        </span>
+      </div>
       <div className="mb-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
         <div className="min-w-0">
           <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-primary">Next round</p>
-          <h2 className="text-lg font-semibold">Prediction</h2>
+          <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">Prediction Panel</h2>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:min-w-75">
-          <div className="min-w-0 rounded-lg border border-border/70 bg-background/50 px-2.5 py-2">
+          <div className="prediction-target-card min-w-0 rounded-lg border border-border/70 bg-background/50 px-2.5 py-2">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Target period</p>
             <p className="mt-1 truncate font-mono text-xs font-semibold sm:text-sm" title={nextPeriodNumber ?? undefined}>{nextPeriodNumber ?? (periodErrorReason ? "Resolution failed" : "Unavailable")}</p>
           </div>
-          <div className="min-w-0 rounded-lg border border-primary/25 bg-primary/8 px-2.5 py-2">
+          <div className="prediction-countdown-card min-w-0 rounded-lg border border-primary/25 bg-primary/8 px-2.5 py-2">
             <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground"><Clock3 className="h-3 w-3" />Time remaining</p>
             <p className="mt-0.5 font-mono text-xl font-bold leading-none tracking-[0.05em] text-primary" aria-live="off">
               {countdownAvailable ? formatCountdown(timeRemaining) : "--:--"}
@@ -153,21 +164,32 @@ export function PredictionDisplay({
       )}
       <div>
         {canDisplayCandidates && candidates.length > 0 ? (
-          <div className="grid grid-cols-4 gap-1.5 sm:gap-3" aria-label="Top four number candidates">
+          <>
+            <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+              <h3 className="text-xs font-semibold uppercase tracking-[0.14em]">Top number candidates</h3>
+              <span className="text-[9px] uppercase tracking-wider text-muted-foreground">Ranked evidence · not a guarantee</span>
+            </div>
+            <div className="grid grid-cols-4 gap-1.5 sm:gap-3" aria-label="Top four number candidates">
             {candidates.map((candidate, index) => (
               <article
                 key={`${candidate.number}-${candidate.rank}`}
-                className={`min-w-0 rounded-xl border p-2 text-center sm:p-4 ${index === 0
-                  ? "border-primary/40 bg-primary/8 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+                className={`prediction-candidate min-w-0 rounded-xl border p-2 text-center sm:p-4 ${index === 0
+                  ? "prediction-candidate--lead border-primary/40 bg-primary/8 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
                   : "border-border/70 bg-background/40"}`}
                 aria-label={`Rank ${candidate.rank} candidate number ${candidate.number}`}
               >
                 <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">#{candidate.rank}</p>
                 <p className={`mt-0.5 text-2xl font-bold leading-tight tracking-tight sm:text-4xl ${index === 0 ? "text-primary" : "text-foreground"}`}>{candidate.number}</p>
                 <p className="mt-1 text-[9px] font-semibold uppercase tracking-wide text-muted-foreground sm:text-xs">{candidate.size}</p>
+                {candidate.estimatedProbability !== undefined && (
+                  <p className="mt-1 text-[9px] text-muted-foreground">
+                    {(candidate.estimatedProbability * 100).toFixed(1)}% estimated
+                  </p>
+                )}
               </article>
             ))}
-          </div>
+            </div>
+          </>
         ) : isAnalyzing && nextPeriodNumber !== null ? (
           <div className="grid grid-cols-4 gap-1.5 sm:gap-3" role="status" aria-label="Refreshing ranked candidates">
             {Array.from({ length: 4 }, (_, index) => (
@@ -212,6 +234,15 @@ export function PredictionDisplay({
                     <CandidateFact label="Historical sample" value={String(candidate.historicalSampleCount)} />
                     <CandidateFact label="Signal agreement" value={formatAgreement(candidate.signalAgreement)} />
                     <CandidateFact label="Calibrated confidence" value={candidate.calibratedConfidence === null ? "Not calibrated" : `${candidate.calibratedConfidence}%`} />
+                    <CandidateFact
+                      label="Estimated probability"
+                      value={candidate.estimatedProbability === undefined ? "Unavailable" : `${(candidate.estimatedProbability * 100).toFixed(2)}%`}
+                    />
+                    <CandidateFact
+                      label="95% interval"
+                      value={candidate.probabilityInterval ? `${(candidate.probabilityInterval[0] * 100).toFixed(1)}–${(candidate.probabilityInterval[1] * 100).toFixed(1)}%` : "Unavailable"}
+                    />
+                    <CandidateFact label="Evidence status" value={candidate.evidenceStatus ?? "INSUFFICIENT DATA"} />
                   </div>
                 </div>
               ))}

@@ -4,11 +4,10 @@ import { readPlatformJson, withPlatformAdmin } from "@/lib/server/platform-route
 
 export const runtime = "nodejs"
 
-interface RouteContext {
-  params: Promise<{ gameId: string; sessionId: string }>
-}
-
-export async function PATCH(request: Request, context: RouteContext) {
+export async function PATCH(
+  request: Request,
+  context: RouteContext<"/api/admin/platform/games/[gameId]/sessions/[sessionId]">,
+) {
   return withPlatformAdmin(request, "manage_sessions", async () => {
     const { gameId, sessionId } = await context.params
     const session = await updatePlatformSession(gameId, sessionId, await readPlatformJson(request))
@@ -16,7 +15,10 @@ export async function PATCH(request: Request, context: RouteContext) {
   })
 }
 
-export async function DELETE(request: Request, context: RouteContext) {
+export async function DELETE(
+  request: Request,
+  context: RouteContext<"/api/admin/platform/games/[gameId]/sessions/[sessionId]">,
+) {
   return withPlatformAdmin(request, "manage_sessions", async () => {
     const { gameId, sessionId } = await context.params
     await deletePlatformSession(gameId, sessionId)

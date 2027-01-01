@@ -11,7 +11,6 @@ import {
   TrendingUp,
   Brain,
   Target,
-  Zap,
   Eye,
   AlertCircle,
   CheckCircle,
@@ -38,22 +37,17 @@ interface AnalyticsData {
 }
 
 const mockData: AnalyticsData = {
-  overallAccuracy: 87.5,
-  qualityScore: 89,
-  topEngines: [
-    { engineId: 'ens-1', engineName: 'Ensemble v1', accuracy: 92, totalPredictions: 245, correctPredictions: 225, trend: 'up' },
-    { engineId: 'pat-0', engineName: 'Pattern Recognition v1', accuracy: 88, totalPredictions: 234, correctPredictions: 206, trend: 'stable' },
-    { engineId: 'trend-0', engineName: 'Trend Analysis v1', accuracy: 87, totalPredictions: 220, correctPredictions: 191, trend: 'down' },
-  ],
-  predictionsToday: 127,
-  winRate: 84,
-  averageConfidence: 76,
-  lastUpdate: Date.now(),
+  overallAccuracy: 0,
+  qualityScore: 0,
+  topEngines: [],
+  predictionsToday: 0,
+  winRate: 0,
+  averageConfidence: 0,
+  lastUpdate: 0,
 }
 
 export function PredictionAnalyticsDashboard() {
   const [selectedEngines, setSelectedEngines] = useState<string[]>([])
-  const [timeframe, setTimeframe] = useState('7d')
 
   const toggleEngineSelection = (engineId: string) => {
     setSelectedEngines(prev =>
@@ -81,7 +75,7 @@ export function PredictionAnalyticsDashboard() {
             <div className="space-y-2">
               <p className="text-sm text-muted-foreground">Quality Score</p>
               <div className="text-3xl font-bold text-green-600">{mockData.qualityScore}/100</div>
-              <p className="text-xs text-green-600 mt-2">✓ Excellent</p>
+              <p className="text-xs text-muted-foreground mt-2">Awaiting verified results</p>
             </div>
           </CardContent>
         </Card>
@@ -165,9 +159,9 @@ export function PredictionAnalyticsDashboard() {
                 <div className="space-y-2">
                   <div className="p-3 bg-green-50 rounded border border-green-200">
                     <p className="text-sm font-semibold text-green-900">
-                      Most Likely Accurate: Ensemble v1
+                      No verified model leader
                     </p>
-                    <p className="text-xs text-green-700 mt-1">Confidence: 94%</p>
+                    <p className="text-xs text-green-700 mt-1">Confidence unavailable until a verified backtest runs</p>
                   </div>
                   <p className="text-xs text-muted-foreground mt-3">
                     Based on historical performance and current market conditions
@@ -207,7 +201,7 @@ export function PredictionAnalyticsDashboard() {
                   </div>
                   <div className="border-t pt-2 font-bold flex justify-between">
                     <span>Total Confidence</span>
-                    <span>82%</span>
+                    <span>Unavailable</span>
                   </div>
                 </div>
               </CardContent>
@@ -357,7 +351,7 @@ export function PredictionAnalyticsDashboard() {
                   Run Backtest
                 </Button>
                 <p className="text-xs text-muted-foreground mt-3">
-                  Last run: 2 hours ago • Result: 89% accuracy
+                  No verified backtest has been recorded
                 </p>
               </CardContent>
             </Card>
@@ -435,7 +429,7 @@ export function PredictionAnalyticsDashboard() {
             </CardHeader>
             <CardContent className="text-center py-8">
               <Button size="lg">Run New Backtest</Button>
-              <p className="text-muted-foreground mt-4">Last backtest: 89% accuracy on 30-day historical data</p>
+              <p className="text-muted-foreground mt-4">No verified walk-forward backtest is available</p>
             </CardContent>
           </Card>
         </TabsContent>
@@ -449,7 +443,7 @@ export function PredictionAnalyticsDashboard() {
             <CardContent className="space-y-4">
               <div className="p-4 bg-blue-50 rounded-lg border border-blue-200">
                 <p className="font-semibold text-blue-900 mb-2">Best Performing Category</p>
-                <p className="text-sm text-blue-800">Ensemble models achieving 89-92% accuracy consistently</p>
+                <p className="text-sm text-blue-800">No ensemble has demonstrated out-of-sample superiority</p>
               </div>
               <div className="p-4 bg-amber-50 rounded-lg border border-amber-200">
                 <p className="font-semibold text-amber-900 mb-2">Recommendation</p>

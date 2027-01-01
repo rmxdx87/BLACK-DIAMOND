@@ -151,8 +151,10 @@ export interface WalkForwardBacktest {
   minimumTrainingRecords: number
   numberTop1: BacktestMetric
   numberTop3: BacktestMetric
+  numberTop4: BacktestMetric
   numberFrequencyBaselineTop1: BacktestMetric
   numberFrequencyBaselineTop3: BacktestMetric
+  numberFrequencyBaselineTop4: BacktestMetric
   colourTop1Membership: BacktestMetric
   colourFrequencyBaselineTop1Membership: BacktestMetric
   sizeTop1: BacktestMetric
@@ -1085,8 +1087,10 @@ function* walkForwardBacktestSteps(
   const fullHistory = prepareHistory(sourceRecords, null)
   const numberTop1 = emptyMetric()
   const numberTop3 = emptyMetric()
+  const numberTop4 = emptyMetric()
   const numberFrequencyBaselineTop1 = emptyMetric()
   const numberFrequencyBaselineTop3 = emptyMetric()
+  const numberFrequencyBaselineTop4 = emptyMetric()
   const colourTop1Membership = emptyMetric()
   const colourFrequencyBaselineTop1Membership = emptyMetric()
   const sizeTop1 = emptyMetric()
@@ -1121,6 +1125,7 @@ function* walkForwardBacktestSteps(
       const numberHit = analysis.topThree.some((candidate) => candidate.number === actualNumber)
       addMetric(numberTop1, analysis.topThree[0].number === actualNumber)
       addMetric(numberTop3, numberHit)
+      addMetric(numberTop4, analysis.rankings.slice(0, 4).some((candidate) => candidate.number === actualNumber))
       addMetric(calibration[1], analysis.topThree[0].number === actualNumber)
       addMetric(calibration[2], analysis.topThree[1].number === actualNumber)
       addMetric(calibration[3], analysis.topThree[2].number === actualNumber)
@@ -1131,6 +1136,7 @@ function* walkForwardBacktestSteps(
       )
       addMetric(numberFrequencyBaselineTop1, frequencyTopNumbers[0] === actualNumber)
       addMetric(numberFrequencyBaselineTop3, frequencyTopNumbers.slice(0, 3).includes(actualNumber))
+      addMetric(numberFrequencyBaselineTop4, frequencyTopNumbers.slice(0, 4).includes(actualNumber))
     }
 
     const colorPrediction = analysis.colourRankings[0]?.score === null ? null : analysis.colourRankings[0]?.outcome
@@ -1209,8 +1215,10 @@ function* walkForwardBacktestSteps(
     minimumTrainingRecords,
     numberTop1: metricResult(numberTop1),
     numberTop3: metricResult(numberTop3),
+    numberTop4: metricResult(numberTop4),
     numberFrequencyBaselineTop1: metricResult(numberFrequencyBaselineTop1),
     numberFrequencyBaselineTop3: metricResult(numberFrequencyBaselineTop3),
+    numberFrequencyBaselineTop4: metricResult(numberFrequencyBaselineTop4),
     colourTop1Membership: metricResult(colourTop1Membership),
     colourFrequencyBaselineTop1Membership: metricResult(colourFrequencyBaselineTop1Membership),
     sizeTop1: metricResult(sizeTop1),

@@ -104,6 +104,16 @@ export function AdminDashboard() {
   const [userCount, setUserCount] = useState(0)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
+  const [logoutError, setLogoutError] = useState("")
+
+  const handleLogout = async () => {
+    setLogoutError("")
+    try {
+      await logout()
+    } catch {
+      setLogoutError("We couldn't securely sign you out. Please try again.")
+    }
+  }
 
   const menuItems = [
     { id: "overview", label: "Overview", icon: Activity },
@@ -128,7 +138,7 @@ export function AdminDashboard() {
     { id: "specialized-engines", label: "Specialized Engines (10)", icon: Cpu },
     { id: "wingo-rules", label: "Wingo Pattern Rules", icon: Brain },
     { id: "game-patterns", label: "Wingo Game Patterns (10)", icon: Zap },
-    { id: "theme-manager", label: "Theme Manager", icon: Palette },
+    { id: "theme-manager", label: "Appearance Studio", icon: Palette },
     { id: "security", label: "Security Management", icon: Shield },
     { id: "platform-audit-log", label: "Platform Audit Log", icon: Shield },
     { id: "credentials", label: "Admin Credentials", icon: User },
@@ -143,9 +153,12 @@ export function AdminDashboard() {
     { id: "predictions", label: "Prediction Dashboard", icon: Edit },
   ]
   const isViewer = session?.user.role === "viewer"
+  const firebaseConnectionMessage = "The live data connection is unavailable. Please try again shortly."
+  const historySyncMessage = "We couldn't refresh live history. Check your connection and try again."
   const visibleMenuItems = menuItems.filter((item) => {
     if (item.id === "admin-accounts" && session?.user.role !== "super_admin") return false
     if (item.id === "platform-audit-log" && session?.user.role === "admin") return false
+    if (item.id === "theme-manager" && session?.user.role === "viewer") return false
     return true
   })
 
@@ -169,9 +182,9 @@ export function AdminDashboard() {
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
               <Card className="dashboard-card p-5">
-                <CardTitle className="mb-3 flex items-center gap-2 text-sm font-medium"><Database className="h-4 w-4 text-primary" />Firebase Realtime Database</CardTitle>
+                <CardTitle className="mb-3 flex items-center gap-2 text-sm font-medium"><Database className="h-4 w-4 text-primary" />Live data connection</CardTitle>
                 <Badge variant="outline" className={isConnected ? "border-emerald-400/30 text-emerald-300" : "border-amber-400/30 text-amber-300"}>{isConnected ? "CONNECTED" : "DISCONNECTED"}</Badge>
-                {firebaseError && <p className="mt-2 text-xs text-muted-foreground">{firebaseError}</p>}
+                {firebaseError && <p className="mt-2 text-xs text-muted-foreground">{firebaseConnectionMessage}</p>}
               </Card>
               <Card className="dashboard-card p-5">
                 <CardTitle className="mb-3 flex items-center gap-2 text-sm font-medium"><Users className="h-4 w-4 text-primary" />Access user records</CardTitle>
@@ -186,8 +199,8 @@ export function AdminDashboard() {
                 <p className="text-2xl font-semibold">{menuItems.length}</p><p className="mt-1 text-xs text-muted-foreground">Available control sections</p>
               </Card>
               <Card className="dashboard-card p-5">
-                <CardTitle className="mb-3 flex items-center gap-2 text-sm font-medium"><Database className="h-4 w-4 text-primary" />History API</CardTitle>
-                <p className="text-base font-semibold">{apiError ? "Error" : apiLoading ? "Syncing" : results.length ? "Responding" : "No data"}</p><p className="mt-1 truncate text-xs text-muted-foreground">{apiError ?? `${results.length} records loaded`}</p>
+                <CardTitle className="mb-3 flex items-center gap-2 text-sm font-medium"><Database className="h-4 w-4 text-primary" />Live history</CardTitle>
+                <p className="text-base font-semibold">{apiError ? "Needs attention" : apiLoading ? "Syncing" : results.length ? "Responding" : "No data"}</p><p className="mt-1 truncate text-xs text-muted-foreground">{apiError ? historySyncMessage : `${results.length} records loaded`}</p>
               </Card>
             </div>
 
@@ -249,7 +262,7 @@ export function AdminDashboard() {
               <div><p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-primary">Data health monitor</p><h2 className="text-xl font-semibold">API & import status</h2><p className="mt-2 text-sm text-muted-foreground">Observed from the configured live history endpoint; no sample data is used.</p></div>
               <Button variant="outline" onClick={() => void refetch()} disabled={apiLoading} className="gap-2"><Activity className={`h-4 w-4 ${apiLoading ? "animate-spin" : ""}`} />Sync now</Button>
             </div>
-            {apiError && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{apiError}</p>}
+            {apiError && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{historySyncMessage}</p>}
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               <div className="rounded-xl border border-border/70 bg-background/40 p-4"><p className="text-xs text-muted-foreground">API status</p><p className="mt-2 font-semibold">{apiError ? "Error" : apiLoading ? "Syncing" : results.length ? "Responding" : "No data"}</p></div>
               <div className="rounded-xl border border-border/70 bg-background/40 p-4"><p className="text-xs text-muted-foreground">Last successful sync</p><p className="mt-2 font-semibold">{lastSuccessfulSyncAt ? new Date(lastSuccessfulSyncAt).toLocaleString() : "Not yet"}</p></div>
@@ -324,7 +337,7 @@ export function AdminDashboard() {
   const activeLabel = visibleMenuItems.find((item) => item.id === activeSection)?.label ?? "Overview"
 
   return (
-    <div className="black-diamond-surface min-h-screen text-foreground">
+    <div className="black-diamond-surface bd-admin-overhaul min-h-screen text-foreground">
       <header className="bd-admin-topbar sticky top-0 z-30 border-b border-border/70 bg-background/85 backdrop-blur-xl">
         <div className="flex min-h-17 items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex items-center gap-3">
@@ -341,7 +354,7 @@ export function AdminDashboard() {
             </div>
 
             <Button
-              onClick={logout}
+              onClick={() => void handleLogout()}
               variant="outline"
               size="sm"
               className="gap-2"
@@ -401,6 +414,11 @@ export function AdminDashboard() {
             </Button>
           </div>
           <div className="mb-5 hidden lg:block"><p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-primary">Administration</p><h1 className="text-2xl font-semibold">{activeLabel}</h1></div>
+          {logoutError && (
+            <p role="alert" className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+              {logoutError}
+            </p>
+          )}
           {isViewer && (
             <p role="status" className="mb-4 rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm text-muted-foreground">
               Viewer mode is read-only. You can inspect the panel but cannot perform changes.

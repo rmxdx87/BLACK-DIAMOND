@@ -22,12 +22,14 @@ test("admin roles receive only their allowed permissions", () => {
   assert.ok(adminRole)
   const adminPermissions = getAdminPermissions(adminRole, [
     "view_games",
+    "manage_appearance",
     "delete_games",
     "manage_admin_accounts",
     "unknown",
   ])
-  assert.deepEqual(adminPermissions, ["view_games"])
+  assert.deepEqual(adminPermissions, ["view_games", "manage_appearance"])
   assert.equal(hasAdminPermission(adminRole, adminPermissions, "view_games"), true)
+  assert.equal(hasAdminPermission(adminRole, adminPermissions, "manage_appearance"), true)
   assert.equal(hasAdminPermission(adminRole, adminPermissions, "delete_games"), false)
   assert.equal(hasAdminPermission(adminRole, adminPermissions, "manage_admin_accounts"), false)
   assert.equal(hasAdminPermission(adminRole, adminPermissions, "manage_sessions"), false)
@@ -44,19 +46,45 @@ test("admin roles receive only their allowed permissions", () => {
   assert.equal(hasAdminPermission(viewerRole, viewerPermissions, "view_games"), true)
   assert.equal(hasAdminPermission(viewerRole, viewerPermissions, "view_audit_logs"), true)
   assert.equal(hasAdminPermission(viewerRole, viewerPermissions, "create_games"), false)
+  assert.equal(hasAdminPermission(viewerRole, viewerPermissions, "manage_appearance"), false)
   assert.deepEqual(getDefaultAdminPermissions("viewer"), ["view_games", "view_audit_logs"])
+  assert.ok(getDefaultAdminPermissions("admin").includes("manage_appearance"))
 })
 
-test("account creation requires a valid role and a strong initial password", () => {
+test("account invitations require a valid role and only role-allowed permissions", () => {
   const valid = {
     email: "reader@example.com",
     displayName: "Read Only",
-    password: "A-long-temporary-password",
     role: "viewer",
   }
   assert.equal(CreateAdminAccountSchema.safeParse(valid).success, true)
-  assert.equal(CreateAdminAccountSchema.safeParse({ ...valid, password: "short" }).success, false)
   assert.equal(CreateAdminAccountSchema.safeParse({ ...valid, role: "owner" }).success, false)
+  assert.equal(
+    CreateAdminAccountSchema.safeParse({
+      ...valid,
+      permissions: ["view_games", "create_games"],
+    }).success,
+    false,
+  )
+  assert.equal(
+    CreateAdminAccountSchema.safeParse({
+      ...valid,
+      role: "super_admin",
+      permissions: ["view_games"],
+    }).success,
+    false,
+  )
+  assert.equal(
+    CreateAdminAccountSchema.safeParse({
+      ...valid,
+      permissions: ["view_games", "view_games"],
+    }).success,
+    false,
+  )
+  assert.equal(
+    CreateAdminAccountSchema.safeParse({ ...valid, password: "legacy-password" }).success,
+    false,
+  )
 })
 
 test("audit records allow only sanitized administrative metadata", () => {
@@ -74,6 +102,12 @@ test("audit records allow only sanitized administrative metadata", () => {
     responseStatus: null,
   }
   assert.equal(PlatformAuditEventSchema.safeParse(event).success, true)
+  assert.equal(PlatformAuditEventSchema.safeParse({
+    ...event,
+    permission: "manage_appearance",
+    method: "POST",
+    path: "/api/admin/appearance",
+  }).success, true)
   assert.equal(
     PlatformAuditEventSchema.safeParse({ ...event, credentials: "must-not-be-recorded" }).success,
     false,

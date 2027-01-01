@@ -1274,8 +1274,7 @@ export const blackDiamondTheme: Theme = {
   borderRadius: "0.8rem",
 }
 
-// Available built-in themes.
-export const AVAILABLE_THEMES: Theme[] = [
+const ORIGINAL_THEMES: Theme[] = [
   blackDiamondTheme,
   goldBlackTheme,
   redBlackTheme,
@@ -1293,23 +1292,131 @@ export const AVAILABLE_THEMES: Theme[] = [
   midnightTheme,
 ]
 
-export const THEME_MAP: Record<string, Theme> = {
-  "black-diamond": blackDiamondTheme,
-  'gold-black': goldBlackTheme,
-  'red-black': redBlackTheme,
-  'neon-pink-blue': neonPinkBlueTheme,
-  'ocean-blue': oceanTheme,
-  'neon-cyan': neonCyanTheme,
-  'neon-purple': neonPurpleTheme,
-  'neon-green': neonGreenTheme,
-  'neon-orange': neonOrangeTheme,
-  'neon-blue': neonBlueTheme,
-  'cyberpunk-red': cyberpunkRedTheme,
-  'glassmorphism': glassmorphismTheme,
-  'sunset': sunsetTheme,
-  'aurora': auroraTheme,
-  'midnight': midnightTheme,
+interface ThemePalette {
+  id: string
+  name: string
+  primary: string
+  secondary: string
+  accent: string
+  darkBackground: string
+  darkCard: string
+  lightBackground: string
+  lightCard: string
 }
+
+const ADDITIONAL_PALETTES: ThemePalette[] = [
+  { id: "ruby", name: "Ruby", primary: "#f43f5e", secondary: "#9f1239", accent: "#fda4af", darkBackground: "#17070d", darkCard: "#260d17", lightBackground: "#fff1f4", lightCard: "#fffafb" },
+  { id: "emerald", name: "Emerald", primary: "#10b981", secondary: "#047857", accent: "#6ee7b7", darkBackground: "#06140f", darkCard: "#0d241a", lightBackground: "#ecfdf5", lightCard: "#fbfffd" },
+  { id: "sapphire", name: "Sapphire", primary: "#3b82f6", secondary: "#1d4ed8", accent: "#93c5fd", darkBackground: "#07101f", darkCard: "#101e33", lightBackground: "#eff6ff", lightCard: "#fbfdff" },
+  { id: "amethyst", name: "Amethyst", primary: "#a855f7", secondary: "#7e22ce", accent: "#d8b4fe", darkBackground: "#12091d", darkCard: "#211132", lightBackground: "#faf5ff", lightCard: "#fdfbff" },
+  { id: "rose", name: "Rose", primary: "#ec4899", secondary: "#be185d", accent: "#f9a8d4", darkBackground: "#190a14", darkCard: "#2b1123", lightBackground: "#fdf2f8", lightCard: "#fffafd" },
+  { id: "copper", name: "Copper", primary: "#ea580c", secondary: "#9a3412", accent: "#fdba74", darkBackground: "#1a0d07", darkCard: "#2b170d", lightBackground: "#fff7ed", lightCard: "#fffdf9" },
+  { id: "ice", name: "Ice", primary: "#06b6d4", secondary: "#0e7490", accent: "#a5f3fc", darkBackground: "#061419", darkCard: "#0c2229", lightBackground: "#ecfeff", lightCard: "#fbffff" },
+  { id: "violet", name: "Violet", primary: "#8b5cf6", secondary: "#6d28d9", accent: "#c4b5fd", darkBackground: "#10081d", darkCard: "#1d1232", lightBackground: "#f5f3ff", lightCard: "#fdfcff" },
+  { id: "cyan", name: "Cyan", primary: "#22d3ee", secondary: "#0891b2", accent: "#67e8f9", darkBackground: "#061419", darkCard: "#0a2027", lightBackground: "#ecfeff", lightCard: "#fbffff" },
+  { id: "lime", name: "Lime", primary: "#84cc16", secondary: "#4d7c0f", accent: "#bef264", darkBackground: "#0b1205", darkCard: "#18250b", lightBackground: "#f7fee7", lightCard: "#fdfff7" },
+  { id: "amber", name: "Amber", primary: "#f59e0b", secondary: "#b45309", accent: "#fcd34d", darkBackground: "#160e04", darkCard: "#291808", lightBackground: "#fffbeb", lightCard: "#fffef8" },
+  { id: "fuchsia", name: "Fuchsia", primary: "#d946ef", secondary: "#a21caf", accent: "#f0abfc", darkBackground: "#19061a", darkCard: "#2d0d31", lightBackground: "#fdf4ff", lightCard: "#fffaff" },
+  { id: "teal", name: "Teal", primary: "#14b8a6", secondary: "#0f766e", accent: "#5eead4", darkBackground: "#051411", darkCard: "#0c2722", lightBackground: "#f0fdfa", lightCard: "#fbfffe" },
+  { id: "indigo", name: "Indigo", primary: "#6366f1", secondary: "#4338ca", accent: "#a5b4fc", darkBackground: "#090a1b", darkCard: "#17182f", lightBackground: "#eef2ff", lightCard: "#fbfcff" },
+  { id: "sky", name: "Sky", primary: "#0ea5e9", secondary: "#0369a1", accent: "#7dd3fc", darkBackground: "#06121a", darkCard: "#0b202e", lightBackground: "#f0f9ff", lightCard: "#fbfdff" },
+  { id: "slate", name: "Slate", primary: "#64748b", secondary: "#334155", accent: "#94a3b8", darkBackground: "#090d12", darkCard: "#151b24", lightBackground: "#f8fafc", lightCard: "#ffffff" },
+  { id: "graphite", name: "Graphite", primary: "#737373", secondary: "#404040", accent: "#d4d4d4", darkBackground: "#090909", darkCard: "#171717", lightBackground: "#fafafa", lightCard: "#ffffff" },
+]
+
+const THEME_STYLES = [
+  { id: "glass", label: "Glass", tint: 0.1, radius: "1.25rem", primaryDuration: "0.3s", secondaryDuration: "0.45s", easingFunction: "cubic-bezier(0.2, 0.65, 0.3, 1)", fontSize: { xs: "0.72rem", sm: "0.86rem", base: "1rem", lg: "1.12rem", xl: "1.28rem", "2xl": "1.55rem" } },
+  { id: "obsidian", label: "Obsidian", tint: 0.035, radius: "0.65rem", primaryDuration: "0.16s", secondaryDuration: "0.24s", easingFunction: "cubic-bezier(0.2, 0.65, 0.3, 1)", fontSize: { xs: "0.7rem", sm: "0.84rem", base: "0.98rem", lg: "1.08rem", xl: "1.22rem", "2xl": "1.45rem" } },
+  { id: "luminous", label: "Luminous", tint: 0.2, radius: "1rem", primaryDuration: "0.24s", secondaryDuration: "0.36s", easingFunction: "cubic-bezier(0.16, 1, 0.3, 1)", fontSize: { xs: "0.75rem", sm: "0.88rem", base: "1rem", lg: "1.16rem", xl: "1.34rem", "2xl": "1.62rem" } },
+  { id: "editorial", label: "Editorial", tint: 0.07, radius: "0.45rem", primaryDuration: "0.2s", secondaryDuration: "0.3s", easingFunction: "cubic-bezier(0.25, 0.1, 0.25, 1)", fontSize: { xs: "0.74rem", sm: "0.88rem", base: "1.02rem", lg: "1.18rem", xl: "1.38rem", "2xl": "1.7rem" } },
+  { id: "neon", label: "Neon", tint: 0.16, radius: "0.8rem", primaryDuration: "0.12s", secondaryDuration: "0.2s", easingFunction: "cubic-bezier(0.1, 0.7, 0.2, 1)", fontSize: { xs: "0.7rem", sm: "0.84rem", base: "1rem", lg: "1.1rem", xl: "1.25rem", "2xl": "1.5rem" } },
+]
+
+function blendHex(base: string, tint: string, amount: number): string {
+  const left = base.match(/^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i)
+  const right = tint.match(/^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i)
+  if (!left || !right) return base
+  const channels = [1, 2, 3].map((index) => {
+    const from = Number.parseInt(left[index], 16)
+    const to = Number.parseInt(right[index], 16)
+    return Math.round(from + (to - from) * amount).toString(16).padStart(2, "0")
+  })
+  return `#${channels.join("")}`
+}
+
+function createPaletteTheme(palette: ThemePalette, style: (typeof THEME_STYLES)[number]): Theme {
+  const darkBackground = blendHex(palette.darkBackground, palette.primary, style.tint * 0.2)
+  const darkCard = blendHex(palette.darkCard, palette.primary, style.tint * 0.35)
+  const lightBackground = blendHex(palette.lightBackground, palette.primary, style.tint * 0.08)
+  const lightCard = blendHex(palette.lightCard, palette.primary, style.tint * 0.04)
+  const makeColors = (dark: boolean): ThemeColors => {
+    const background = dark ? darkBackground : lightBackground
+    const card = dark ? darkCard : lightCard
+    const foreground = dark ? "#f8fafc" : "#18212f"
+    const mutedForeground = dark ? "#aab5c5" : "#64748b"
+    const secondary = blendHex(card, palette.secondary, dark ? 0.28 : 0.12)
+    const border = blendHex(card, palette.primary, dark ? 0.34 : 0.24)
+    const sidebar = blendHex(background, dark ? "#000000" : "#ffffff", dark ? 0.2 : 0.12)
+    return {
+      background,
+      foreground,
+      card,
+      cardForeground: foreground,
+      primary: palette.primary,
+      primaryForeground: "#ffffff",
+      secondary,
+      secondaryForeground: foreground,
+      muted: secondary,
+      mutedForeground,
+      accent: palette.accent,
+      accentForeground: dark ? "#10131a" : "#ffffff",
+      destructive: "#ef4444",
+      destructiveForeground: "#ffffff",
+      border,
+      input: blendHex(card, dark ? "#000000" : "#ffffff", dark ? 0.12 : 0.04),
+      ring: palette.primary,
+      chart1: palette.primary,
+      chart2: palette.accent,
+      chart3: palette.secondary,
+      chart4: "#f59e0b",
+      chart5: "#8b5cf6",
+      sidebar,
+      sidebarForeground: foreground,
+      sidebarPrimary: palette.primary,
+      sidebarPrimaryForeground: "#ffffff",
+      sidebarAccent: secondary,
+      sidebarAccentForeground: foreground,
+      sidebarBorder: border,
+      sidebarRing: palette.primary,
+    }
+  }
+
+  return {
+    id: `${palette.id}-${style.id}`,
+    name: `${palette.name} ${style.label}`,
+    description: `${style.label}-finished ${palette.name.toLowerCase()} palette with a coordinated light and dark interface.`,
+    light: makeColors(false),
+    dark: makeColors(true),
+    animations: {
+      primaryDuration: style.primaryDuration,
+      secondaryDuration: style.secondaryDuration,
+      easingFunction: style.easingFunction,
+    },
+    borderRadius: style.radius,
+    fontSize: style.fontSize,
+  }
+}
+
+const GENERATED_THEMES = ADDITIONAL_PALETTES.flatMap((palette) =>
+  THEME_STYLES.map((style) => createPaletteTheme(palette, style)),
+)
+
+// Each generated entry is a full light/dark theme, not just an accent-color variation.
+export const AVAILABLE_THEMES: Theme[] = [...ORIGINAL_THEMES, ...GENERATED_THEMES]
+
+export const THEME_MAP: Record<string, Theme> = Object.fromEntries(
+  AVAILABLE_THEMES.map((theme) => [theme.id, theme]),
+)
 
 export function getTheme(themeId: string): Theme {
   return THEME_MAP[themeId] || blackDiamondTheme

@@ -3,6 +3,15 @@ import { analyzeTrendPatterns, type NumberCandidateRanking, type TrendPatternAna
 import { TREND_PATTERN_COUNT } from "../trend-pattern-registry.ts"
 import { toHistoricalResults } from "./engine-adapter.ts"
 import { generatePrediction, type PredictionResult } from "../../src/lib/prediction/engine.ts"
+import { processHistoricalData } from "./data-quality.ts"
+import {
+  generateNumberProbabilities,
+  normalizeNumberProbabilities,
+  generateSizeProbabilities,
+  generateColourProbabilities,
+  type BinaryCategoryProbability,
+  type CategoryProbability,
+} from "./statistical-engines.ts"
 
 export type PredictionExecutionStatus =
   | "SUCCESS"
@@ -42,6 +51,9 @@ export interface PredictionCoordinatorOutput {
   }
   warnings: readonly string[]
   errorReason: string | null
+  sizeProbability: BinaryCategoryProbability | null
+  colourProbability: CategoryProbability | null
+  modelDisagreement: boolean
 }
 
 const EMPTY_STAT: EngineExecutionStatistic = {
@@ -140,6 +152,9 @@ function emptyOutput(
     },
     warnings,
     errorReason,
+    sizeProbability: null,
+    colourProbability: null,
+    modelDisagreement: false,
   }
 }
 
@@ -161,16 +176,21 @@ export function coordinatePrediction(input: {
 
   const rejectedCount = input.history.length - input.history.filter(isValidRecord).length
   const validRecords = input.history.filter(isValidRecord)
-  const seenPeriods = new Set<string>()
-  let duplicateCount = 0
-  const validHistory = validRecords.filter((record) => {
-    if (seenPeriods.has(record.period)) {
-      duplicateCount++
-      return false
+  const quality = processHistoricalData(validRecords)
+  const validHistory = quality.verified
+  const duplicateCount = quality.duplicateCount
+  if (quality.conflictingCount) {
+    const empty = emptyOutput(
+      "SOURCE_ERROR",
+      targetPeriod,
+      `${quality.conflictingCount} conflicting duplicate round record(s) were rejected; no result was silently selected.`,
+    )
+    return {
+      ...empty,
+      recordsRejected: rejectedCount + quality.conflictingCount,
+      duplicateRecords: duplicateCount,
     }
-    seenPeriods.add(record.period)
-    return true
-  })
+  }
   if (!validHistory.length) {
     const empty = emptyOutput(
       input.history.length ? "SOURCE_ERROR" : "INSUFFICIENT_DATA",
@@ -289,7 +309,43 @@ export function coordinatePrediction(input: {
       signalAgreement: null,
       calibratedConfidence: null,
     })) ?? []
-  const candidates = candidatesFromPatterns.length >= 4 ? candidatesFromPatterns : candidatesFromFrequency
+  const probabilityCandidates = normalizeNumberProbabilities(
+    generateNumberProbabilities(chronologicalHistory),
+  )
+    .sort((left, right) =>
+      right.probability - left.probability ||
+      left.value - right.value,
+    )
+    .slice(0, 4)
+    .map((candidate, index) => ({
+      rank: (index + 1) as 1 | 2 | 3 | 4,
+      number: candidate.value,
+      mappedColours: null,
+      size: (candidate.value <= 4 ? "small" : "big") as "small" | "big",
+      score: Math.round(candidate.probability * 10000) / 100,
+      supportingPatternCount: 0,
+      historicalSampleCount: candidate.sampleCount,
+      signalAgreement: candidate.agreement,
+      calibratedConfidence: null,
+      estimatedProbability: candidate.probability,
+      probabilityInterval: candidate.interval,
+      evidenceStatus: candidate.evidenceStatus,
+      evidenceReasons: candidate.reasons,
+    }))
+  const baseCandidates = candidatesFromPatterns.length >= 4 ? candidatesFromPatterns : candidatesFromFrequency
+  const candidates = baseCandidates.length >= 4
+    ? baseCandidates.map((candidate) => {
+        const probability = probabilityCandidates.find((item) => item.number === candidate.number)
+        return probability ? { ...candidate, ...probability, rank: candidate.rank } : candidate
+      })
+    : probabilityCandidates
+  const sizeProbability = generateSizeProbabilities(chronologicalHistory)
+  const colourProbability = generateColourProbabilities(chronologicalHistory)
+  const patternSize = trendAnalysis?.sizeRankings[0]?.outcome
+  const patternColour = trendAnalysis?.colourRankings[0]?.outcome
+  const modelDisagreement =
+    (patternSize !== undefined && patternSize.toUpperCase() !== sizeProbability.primary) ||
+    (patternColour !== undefined && patternColour !== colourProbability.primary)
   const allEnginesFailed = !trendAnalysis && !statisticalPrediction
   const status: PredictionExecutionStatus = candidates.length >= 4
     ? "SUCCESS"
@@ -318,6 +374,9 @@ export function coordinatePrediction(input: {
     candidates,
     trendAnalysis,
     statisticalPrediction,
+    sizeProbability,
+    colourProbability,
+    modelDisagreement,
     executionStats: {
       patterns: patternStat,
       statisticalFrequency: statisticalStat,

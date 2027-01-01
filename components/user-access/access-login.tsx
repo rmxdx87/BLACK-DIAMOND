@@ -2,6 +2,7 @@
 
 import type React from "react"
 import { useMemo, useRef, useState } from "react"
+import Link from "next/link"
 import {
   Activity,
   ArrowUpRight,
@@ -24,7 +25,7 @@ interface AccessLoginProps {
   isTransitioning?: boolean
 }
 
-const DEVELOPER_NAME = process.env.NEXT_PUBLIC_DEVELOPER_NAME || "HIMANSHU DEVELOPER"
+const DEVELOPER_NAME = process.env.NEXT_PUBLIC_DEVELOPER_NAME || "HIMANSHU GOSWAMI"
 
 const FEATURES = [
   { icon: Activity, title: "REAL-TIME PREDICTION", detail: "Live signal intelligence" },
@@ -65,12 +66,12 @@ export function AccessLogin({ onLogin, isTransitioning = false }: AccessLoginPro
     try {
       const result = onLogin(cleanCode)
       if (!result.success) {
-        setError(result.error || "Access denied")
+        setError(result.error || "This access code isn't active or doesn't match. Check it and try again.")
         setIsLoading(false)
         submitLock.current = false
       }
     } catch {
-      setError("Authentication failed. Please try again.")
+      setError("We couldn't verify your access. Please try again.")
       setIsLoading(false)
       submitLock.current = false
     }
@@ -83,7 +84,7 @@ export function AccessLogin({ onLogin, isTransitioning = false }: AccessLoginPro
   }
 
   return (
-    <main className="access-gate">
+    <main className="access-gate rgb-grid">
       <div className="access-gate__aurora" aria-hidden="true" />
       <div className="access-gate__grain" aria-hidden="true" />
       <div className="access-gate__grid" aria-hidden="true" />
@@ -248,6 +249,9 @@ export function AccessLogin({ onLogin, isTransitioning = false }: AccessLoginPro
               <span className="access-gate__developer-label">DEVELOPED BY</span>
               <strong>{DEVELOPER_NAME}</strong>
               <span className="access-gate__signature">Building Smarter <i /> Analyzing Deeper <i /> Winning Together</span>
+              <Link href="/about" className="access-gate__developer-link">
+                Meet the developer <ArrowUpRight size={13} aria-hidden="true" />
+              </Link>
             </div>
             <Sparkles className="access-gate__developer-spark" size={15} aria-hidden="true" />
           </aside>

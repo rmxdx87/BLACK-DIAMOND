@@ -1,5 +1,6 @@
 import { ref, set, get, onValue, Database } from 'firebase/database'
 import { database as firebaseDatabase } from './firebase'
+import { isFirebaseClientDataSyncEnabled } from './firebase-client-sync'
 
 export interface SiteSettings {
   siteName: string
@@ -74,7 +75,7 @@ export class AdminSettings {
       localStorage.setItem(this.SETTINGS_KEY, JSON.stringify(newSettings))
 
       // Save to Firebase if database is available
-      if (this.database) {
+      if (isFirebaseClientDataSyncEnabled() && this.database) {
         const settingsRef = ref(this.database, this.FIREBASE_PATH)
         await set(settingsRef, newSettings)
         console.log("[v0] Settings saved to Firebase")
@@ -100,7 +101,7 @@ export class AdminSettings {
       localStorage.removeItem(this.SETTINGS_KEY)
       
       // Reset in Firebase
-      if (this.database) {
+      if (isFirebaseClientDataSyncEnabled() && this.database) {
         const settingsRef = ref(this.database, this.FIREBASE_PATH)
         set(settingsRef, { ...this.defaultSettings, updatedAt: Date.now() }).catch(err => {
           console.error("[v0] Error resetting Firebase settings:", err)
@@ -135,7 +136,7 @@ export class AdminSettings {
   }
 
   static subscribeToChanges(callback: (settings: SiteSettings) => void): () => void {
-    if (!this.database) {
+    if (!isFirebaseClientDataSyncEnabled() || !this.database) {
       console.warn("[v0] Firebase database not initialized, using local settings only")
       return () => {}
     }

@@ -5,15 +5,14 @@ import { readPlatformJson, withPlatformAdmin } from "@/lib/server/platform-route
 
 export const runtime = "nodejs"
 
-interface RouteContext {
-  params: Promise<{ gameId: string }>
-}
-
 const TestConnectionSchema = z.object({
   sessionId: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).optional(),
 }).strict()
 
-export async function POST(request: Request, context: RouteContext) {
+export async function POST(
+  request: Request,
+  context: RouteContext<"/api/admin/platform/games/[gameId]/test-connection">,
+) {
   return withPlatformAdmin(request, "manage_api_configs", async () => {
     const body = await readPlatformJson(request)
     const parsedBody = TestConnectionSchema.safeParse(body)

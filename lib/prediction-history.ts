@@ -201,6 +201,9 @@ export class PredictionHistoryManager {
   updatePredictionResult(predictionId: string, actualResult: GameResult): void {
     const entry = this.history.find((h) => h.id === predictionId)
     if (!entry) return
+    if (entry.status !== "pending") {
+      throw new Error(`Prediction ${predictionId} has already been settled and is immutable`)
+    }
     if (entry.targetPeriod && entry.targetPeriod !== actualResult.period) {
       throw new RangeError(`Actual period ${actualResult.period} does not match prediction target ${entry.targetPeriod}`)
     }

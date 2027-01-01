@@ -52,8 +52,8 @@ export function ApiIntegrationCenter() {
       }
       setGames(response.games)
       setSelection((current) => current || response.games[0]?.game.gameId || "")
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Unable to load API configurations.")
+    } catch {
+      setError("We couldn't load the source settings. Please try again.")
     } finally {
       setIsLoading(false)
     }
@@ -99,8 +99,8 @@ export function ApiIntegrationCenter() {
       )
       setTestResult(result.test)
       await loadGames()
-    } catch (testError) {
-      setError(testError instanceof Error ? testError.message : "The connection test failed.")
+    } catch {
+      setError("We couldn't run the connection test. Review the saved settings and try again.")
     } finally {
       setIsTesting(false)
     }
@@ -177,7 +177,9 @@ export function ApiIntegrationCenter() {
                   <div><dt className="text-xs text-muted-foreground">Last successful sync</dt><dd className="mt-1">{testResult.lastSuccessfulSyncAt ? new Date(testResult.lastSuccessfulSyncAt).toLocaleString() : "Not yet recorded"}</dd></div>
                 </dl>
               ) : (
-                <p className="mt-3 text-sm text-destructive">{testResult.errorCategory}: {testResult.errorMessage}</p>
+                <p className="mt-3 text-sm text-destructive">
+                  The source couldn&apos;t be reached or returned unexpected data. Review its settings and try again.
+                </p>
               )}
             </div>
           )}

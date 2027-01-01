@@ -237,7 +237,7 @@ export function GameManagement() {
       if (response.test.success) {
         setNotice(`API verified for period ${response.test.mappedPeriod}.`)
       } else {
-        setError(`${response.test.errorCategory ?? "API"}: ${response.test.errorMessage ?? "Connection failed."}`)
+        setError("The source couldn't be reached or returned unexpected data. Review its settings and try again.")
       }
       await loadGames()
     } catch (testError) {

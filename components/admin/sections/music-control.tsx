@@ -76,7 +76,7 @@ function MusicControlForm({ player }: { player: ReturnType<typeof useAudioPlayer
       })
     } catch (syncError) {
       console.error("[MusicControl] Playback position sync failed:", syncError)
-      setError(syncError instanceof Error ? syncError.message : "Playback position could not be synchronized.")
+      setError("Playback couldn't be synchronized. Please try again.")
     }
   }, [broadcastMediaKey])
 
@@ -89,7 +89,7 @@ function MusicControlForm({ player }: { player: ReturnType<typeof useAudioPlayer
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!database) {
-      setError("Firebase database is not configured.")
+      setError("Live music controls are temporarily unavailable. Please try again later.")
       return
     }
 
@@ -121,18 +121,18 @@ function MusicControlForm({ player }: { player: ReturnType<typeof useAudioPlayer
         title: title.trim(),
         artist: artist.trim(),
         artworkUrl: artworkUrl.trim(),
-        playbackState: "paused",
+        playbackState: "playing",
         volume: broadcast?.volume ?? volume,
         position: 0,
-        playbackStartedAt: 0,
+        playbackStartedAt: serverTimestamp(),
         playlistIndex: 0,
         command: null,
         commandId: (broadcast?.commandId ?? 0) + 1,
         updatedAt: now,
       })
-      setNotice("Track selection saved. Use the broadcast controls to start playback.")
-    } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Music setting could not be saved.")
+      setNotice("Track selected and playback started for connected panels. If this browser blocks autoplay, choose Enable audio.")
+    } catch {
+      setError("We couldn't save that music setting. Please try again.")
     } finally {
       setBusy(false)
     }
@@ -158,8 +158,8 @@ function MusicControlForm({ player }: { player: ReturnType<typeof useAudioPlayer
         updatedAt: now,
       })
       setNotice(command === "play" ? "Music broadcast resumed for connected users." : `Broadcast ${command} command sent.`)
-    } catch (commandError) {
-      setError(commandError instanceof Error ? commandError.message : "Music command could not be broadcast.")
+    } catch {
+      setError("We couldn't update playback. Please try again.")
     } finally {
       setBusy(false)
     }
@@ -183,8 +183,8 @@ function MusicControlForm({ player }: { player: ReturnType<typeof useAudioPlayer
       })
       setNotice(`Playlist ${command} track broadcast.`)
       setError(null)
-    } catch (commandError) {
-      setError(commandError instanceof Error ? commandError.message : "Playlist track could not be changed.")
+    } catch {
+      setError("We couldn't update the playlist. Please try again.")
     }
   }
 
@@ -193,8 +193,8 @@ function MusicControlForm({ player }: { player: ReturnType<typeof useAudioPlayer
     if (!database || !broadcast) return
     try {
       await update(ref(database, SETTINGS_PATH), { volume: nextVolume, updatedAt: Date.now() })
-    } catch (volumeError) {
-      setError(volumeError instanceof Error ? volumeError.message : "Broadcast volume could not be updated.")
+    } catch {
+      setError("We couldn't update the broadcast volume. Please try again.")
     }
   }
 
@@ -206,8 +206,8 @@ function MusicControlForm({ player }: { player: ReturnType<typeof useAudioPlayer
     try {
       await set(ref(database, SETTINGS_PATH), null)
       setNotice("Music broadcast stopped and cleared.")
-    } catch (clearError) {
-      setError(clearError instanceof Error ? clearError.message : "Music selection could not be cleared.")
+    } catch {
+      setError("We couldn't clear the current selection. Please try again.")
     } finally {
       setBusy(false)
     }

@@ -12,10 +12,10 @@ export function AdminCredentials() {
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Firebase Authentication</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Passkey authentication</p>
         <h2 className="mt-2 text-2xl font-semibold">Administrator identity</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          Admin access is derived from verified Firebase custom claims, not browser-stored credentials.
+          This session is authorized by a registered passkey and the administrator assignment stored on the server.
         </p>
       </div>
 
@@ -52,12 +52,12 @@ export function AdminCredentials() {
           </CardHeader>
           <CardContent className="space-y-3 text-sm text-muted-foreground">
             <p>
-              Super administrators can create and assign roles in the Admin Accounts section. Role claims are
-              verified by the server on every protected request.
+              Super administrators can invite accounts and assign roles in Admin Accounts. The server checks
+              the assignment status and permissions on every protected request.
             </p>
             <p className="flex items-start gap-2">
               <KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-              Passwords are never listed here; the signed-in account role is shown above.
+              Passwords, OTPs, and access codes are not accepted for administrator sign-in.
             </p>
           </CardContent>
         </Card>

@@ -1,140 +1,69 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import {
-  onAuthStateChanged,
-  signInWithEmailAndPassword,
-  signOut,
-  type User,
-} from "firebase/auth"
-import { auth } from "@/lib/firebase"
+import { useCallback, useEffect, useRef, useState } from "react"
 import type { AdminRole, AdminSession } from "@/lib/admin-auth"
+import {
+  AdminSessionError,
+  restoreAdminSession,
+  revokeAdminSession,
+  signInWithAdminPin,
+  signInWithAdminPasskey,
+} from "@/lib/admin-session-client"
 
-interface SessionResponse {
-  session: AdminSession
-}
-
-function isSessionResponse(value: unknown): value is SessionResponse {
-  if (!value || typeof value !== "object" || !("session" in value)) return false
-  const session = value.session
-  if (!session || typeof session !== "object" || !("user" in session)) return false
-  const user = session.user
-  if (!user || typeof user !== "object") return false
-
-  return (
-    "id" in user &&
-    typeof user.id === "string" &&
-    "username" in user &&
-    typeof user.username === "string" &&
-    "email" in user &&
-    typeof user.email === "string" &&
-    "role" in user &&
-    (user.role === "admin" || user.role === "super_admin" || user.role === "viewer")
-  )
-}
-
-async function fetchAdminSession(user: User): Promise<AdminSession> {
-  // Admin claims may have been granted while this browser still had a cached
-  // token. Force refresh so the session endpoint sees the latest role.
-  const token = await user.getIdToken(true)
-  const response = await fetch("/api/admin/session", {
-    headers: { Authorization: `Bearer ${token}` },
-    cache: "no-store",
-  })
-
-  let payload: unknown
-  try {
-    payload = await response.json()
-  } catch {
-    throw new Error("The admin authentication service returned an invalid response.")
-  }
-
-  if (!response.ok) {
-    const message =
-      payload &&
-      typeof payload === "object" &&
-      "error" in payload &&
-      typeof payload.error === "string"
-        ? payload.error
-        : "Admin authentication failed."
-    throw new Error(message)
-  }
-
-  if (!isSessionResponse(payload)) {
-    throw new Error("The admin authentication service returned an invalid session.")
-  }
-
-  return payload.session
+function getErrorMessage(error: unknown): string {
+  return error instanceof AdminSessionError
+    ? error.message
+    : "We couldn't complete administrator sign-in. Please try again."
 }
 
 export function useAdminAuth() {
   const [session, setSession] = useState<AdminSession | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [authError, setAuthError] = useState("")
+  const mounted = useRef(false)
+  const generation = useRef(0)
 
   useEffect(() => {
-    const firebaseAuth = auth
-    if (!firebaseAuth) {
-      setIsLoading(false)
-      return
-    }
-
     let active = true
-    const unsubscribe = onAuthStateChanged(firebaseAuth, async (firebaseUser) => {
-      if (!active) return
-      setIsLoading(true)
+    const restoreVersion = ++generation.current
+    mounted.current = true
+    const handleLogout = () => {
+      generation.current += 1
+      setSession(null)
+      setAuthError("")
+      setIsLoading(false)
+    }
+    window.addEventListener("bd-admin-logout", handleLogout)
 
-      if (!firebaseUser) {
-        setSession(null)
+    void restoreAdminSession()
+      .then((result) => {
+        if (!active || restoreVersion !== generation.current) return
+        setSession(result.status === "authenticated" ? result.session : null)
         setAuthError("")
-        setIsLoading(false)
-        return
-      }
-
-      try {
-        const verifiedSession = await fetchAdminSession(firebaseUser)
-        if (active) setSession(verifiedSession)
-      } catch (error) {
-        await signOut(firebaseAuth)
-        if (active) {
-          setSession(null)
-          setAuthError(
-            error instanceof Error
-              ? error.message
-              : "Could not restore your admin session. Check the Firebase Admin server configuration.",
-          )
-        }
-      } finally {
-        if (active) setIsLoading(false)
-      }
-    })
+      })
+      .catch((error: unknown) => {
+        if (!active || restoreVersion !== generation.current) return
+        setSession(null)
+        setAuthError(getErrorMessage(error))
+      })
+      .finally(() => {
+        if (active && restoreVersion === generation.current) setIsLoading(false)
+      })
 
     return () => {
       active = false
-      unsubscribe()
+      mounted.current = false
+      generation.current += 1
+      window.removeEventListener("bd-admin-logout", handleLogout)
     }
   }, [])
 
-  const login = async (email: string, password: string): Promise<void> => {
-    if (!auth) throw new Error("Firebase Authentication is not configured in this browser.")
-
-    setAuthError("")
-    const credential = await signInWithEmailAndPassword(auth, email.trim(), password)
-    try {
-      const verifiedSession = await fetchAdminSession(credential.user)
-      setSession(verifiedSession)
-      setAuthError("")
-    } catch (error) {
-      await signOut(auth)
-      setAuthError(error instanceof Error ? error.message : "Admin sign-in failed.")
-      throw error
-    }
-  }
-
-  const logout = async (): Promise<void> => {
-    if (auth) await signOut(auth)
-    setSession(null)
-  }
+  const logout = useCallback(async (): Promise<void> => {
+    ++generation.current
+    await revokeAdminSession()
+    if (!mounted.current) return
+    window.dispatchEvent(new Event("bd-admin-logout"))
+  }, [])
 
   const hasRole = (role: AdminRole): boolean => {
     if (!session) return false
@@ -146,12 +75,67 @@ export function useAdminAuth() {
     return roleRank[session.user.role] >= roleRank[role]
   }
 
+  const loginWithPasskey = useCallback(async (): Promise<AdminSession> => {
+    const version = ++generation.current
+    setAuthError("")
+    try {
+      await signInWithAdminPasskey()
+      const verifiedSession = await restoreAdminSession()
+      if (verifiedSession.status !== "authenticated") {
+        throw new AdminSessionError(
+          "Your passkey session could not be confirmed. Try signing in again.",
+          401,
+          "unauthenticated",
+        )
+      }
+      if (mounted.current && version === generation.current) {
+        setSession(verifiedSession.session)
+        setAuthError("")
+      }
+      return verifiedSession.session
+    } catch (error) {
+      if (!mounted.current || version !== generation.current) throw error
+      setSession(null)
+      const message = getErrorMessage(error)
+      setAuthError(message)
+      throw error
+    }
+  }, [])
+
+  const loginWithPin = useCallback(async (pin: string): Promise<AdminSession> => {
+    const version = ++generation.current
+    setAuthError("")
+    try {
+      await signInWithAdminPin(pin)
+      const verifiedSession = await restoreAdminSession()
+      if (verifiedSession.status !== "authenticated") {
+        throw new AdminSessionError(
+          "Your PIN session could not be confirmed. Try signing in again.",
+          401,
+          "unauthenticated",
+        )
+      }
+      if (mounted.current && version === generation.current) {
+        setSession(verifiedSession.session)
+        setAuthError("")
+      }
+      return verifiedSession.session
+    } catch (error) {
+      if (!mounted.current || version !== generation.current) throw error
+      setSession(null)
+      const message = getErrorMessage(error)
+      setAuthError(message)
+      throw error
+    }
+  }, [])
+
   return {
     session,
     authError,
     isAuthenticated: !!session,
     isLoading,
-    login,
+    loginWithPasskey,
+    loginWithPin,
     logout,
     hasRole,
   }

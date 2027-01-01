@@ -116,7 +116,7 @@ export function useGameData(): UseGameDataReturn {
       setLastSuccessfulSyncAt(Date.now())
       console.log(`[v0] Game data updated - Latest period: ${loadedResults[0]?.period || "N/A"}`)
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : "Failed to fetch data"
+      const errorMessage = "We couldn't refresh live results. Check your connection and try again."
       if (activeRequestRef.current === controller && err instanceof Error && err.name !== "AbortError") {
         setError(errorMessage)
         setPeriodLifecycle((current) => current ? {
@@ -126,8 +126,8 @@ export function useGameData(): UseGameDataReturn {
           nextRoundTimestamp: null,
           periodStatus: "unavailable",
           targetPeriodStatus: "unavailable",
-          errorReason: `History source refresh failed: ${errorMessage}`,
-          limitation: `History source refresh failed: ${errorMessage}`,
+          errorReason: errorMessage,
+          limitation: errorMessage,
         } : null)
         console.error("[v0] Game data fetch error:", errorMessage)
       }

@@ -77,7 +77,14 @@ export async function settleCanonicalPrediction(
   if (!database) return
   const target = ref(database, targetCanonicalPath({ gameId, targetPeriodId, modelVersion }))
   await runTransaction(target, (current) => {
-    if (!current || current.predictionStatus === "settled") return
+    if (!current) return
+    if (current.predictionStatus === "settled") {
+      if (current.settledResult?.period !== result.period) {
+        throw new Error(`Canonical prediction ${targetPeriodId} was already settled for a different period`)
+      }
+      return
+    }
+    if (current.targetPeriodId !== result.period) return
     return {
       ...current,
       periodStatus: "settled",

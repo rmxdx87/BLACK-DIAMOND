@@ -42,8 +42,8 @@ import { useUserAccess } from "@/hooks/use-user-access"
 import { useSubscription } from "@/hooks/use-subscription"
 import { useSound } from "@/hooks/use-sound"
 import { useSettings } from "@/contexts/settings-context"
-import { useAdminSettings } from "@/hooks/use-admin-settings"
 import { useTheme } from "@/contexts/theme-context"
+import { useAdminSettings } from "@/hooks/use-admin-settings"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
@@ -74,23 +74,11 @@ import { detectHistoricalAnomalies } from "@/lib/intelligence/anomalies"
 
 type View = "dashboard" | "predictions" | "history" | "analytics" | "advanced" | "charts" | "notifications" | "settings" | "profile" | "pattern-intelligence" | "colour-analytics" | "size-analytics" | "backtesting" | "sequence-explorer"
 
-type DashboardPreferences = {
-  visibleWidgets: string[]
-  widgetOrder: string[]
-}
-
 type AlertPreferences = {
   newResult: boolean
   syncFailure: boolean
   selectedColor: string
 }
-
-const DASHBOARD_WIDGETS = [
-  { id: "prediction", label: "Latest prediction" },
-  { id: "command", label: "Live source overview" },
-  { id: "actual", label: "Latest actual result" },
-  { id: "stats", label: "Performance overview" },
-]
 
 const NAV_ITEMS: { id: View; label: string; icon: typeof LayoutDashboard }[] = [
   { id: "dashboard", label: "Prediction Panel", icon: LayoutDashboard },
@@ -117,22 +105,6 @@ const NAV_GROUPS: { label: string; ids: View[] }[] = [
   },
   { label: "Account", ids: ["notifications", "settings", "profile"] },
 ]
-
-const THEME_PRESETS = [
-  { id: "black-diamond", label: "Black Diamond", accent: "#914eff", isDark: true },
-  { id: "neon-purple", label: "Cyber Purple", accent: "#9b8cff", isDark: true },
-  { id: "neon-blue", label: "Neon Blue", accent: "#38bdf8", isDark: true },
-  { id: "aurora", label: "Emerald", accent: "#34d399", isDark: true },
-  { id: "midnight", label: "Midnight", accent: "#9b8cff", isDark: true },
-  { id: "glassmorphism", label: "Light", accent: "#6366f1", isDark: false },
-]
-
-const EMPTY_DASHBOARD_PREFERENCES: DashboardPreferences = {
-  visibleWidgets: DASHBOARD_WIDGETS.map(({ id }) => id),
-  widgetOrder: DASHBOARD_WIDGETS.map(({ id }) => id),
-}
-
-const LEGACY_DEFAULT_WIDGET_ORDER = ["command", "prediction", "actual", "stats"]
 
 const DEFAULT_ALERTS: AlertPreferences = {
   newResult: false,
@@ -162,6 +134,7 @@ function csvCell(value: string | number | null | undefined): string {
 
 export default function JalwaPredictionTool() {
   const { settings } = useSettings()
+  const { appearanceError } = useTheme()
   const { settings: adminSettings } = useAdminSettings()
   const { currentUser, isLoading: userLoading, login, logout, isLoggedIn } = useUserAccess()
   const { subscription, canAccess } = useSubscription(currentUser?.userId)
@@ -184,7 +157,6 @@ export default function JalwaPredictionTool() {
   const { advancedStats, isCalculating, updateAnalytics } = useAdvancedAnalytics()
   const { play, settings: soundSettings, updateSettings: updateSoundSettings } = useSound()
   const { isLocked: profitLocked } = useProfitLock(currentUser?.userId, currentUser?.name)
-  const { currentThemeId, setPersonalPreferences } = useTheme()
 
   const [activeView, setActiveView] = useState<View>("dashboard")
   const [selectedGameId, setSelectedGameId] = useState("wingo-1m")
@@ -192,12 +164,9 @@ export default function JalwaPredictionTool() {
   const isLegacyPredictionSession = selectedGameId === "wingo-1m" && selectedSessionId === "1m"
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false)
-  const [motionEnabled, setMotionEnabled] = useState(true)
   const [dataRefreshSeconds, setDataRefreshSeconds] = useState(10)
-  const [dashboardPreferences, setDashboardPreferences] = useState(EMPTY_DASHBOARD_PREFERENCES)
   const [alerts, setAlerts] = useState(DEFAULT_ALERTS)
   const [notificationPermission, setNotificationPermission] = useState<NotificationPermission | "unsupported">("default")
-  const [accentColor, setAccentColor] = useState("#914eff")
   const [historySearch, setHistorySearch] = useState("")
   const [historyColor, setHistoryColor] = useState("")
   const [historyNumber, setHistoryNumber] = useState("")
@@ -234,25 +203,6 @@ export default function JalwaPredictionTool() {
     }
 
     try {
-      const savedDashboard = localStorage.getItem("myhack:dashboard")
-      if (savedDashboard) {
-        const parsed = JSON.parse(savedDashboard) as Partial<DashboardPreferences>
-        const visibleWidgets = Array.isArray(parsed.visibleWidgets)
-          ? DASHBOARD_WIDGETS.map(({ id }) => id).filter((id) => parsed.visibleWidgets?.includes(id))
-          : EMPTY_DASHBOARD_PREFERENCES.visibleWidgets
-        const storedOrder = Array.isArray(parsed.widgetOrder) ? parsed.widgetOrder : []
-        const isLegacyDefaultOrder = storedOrder.length === LEGACY_DEFAULT_WIDGET_ORDER.length
-          && LEGACY_DEFAULT_WIDGET_ORDER.every((id, index) => storedOrder[index] === id)
-        const preferredOrder = isLegacyDefaultOrder
-          ? EMPTY_DASHBOARD_PREFERENCES.widgetOrder
-          : storedOrder
-        const widgetOrder = [
-          ...preferredOrder.filter((id) => DASHBOARD_WIDGETS.some((widget) => widget.id === id)),
-          ...DASHBOARD_WIDGETS.map(({ id }) => id).filter((id) => !preferredOrder.includes(id)),
-        ]
-        setDashboardPreferences({ visibleWidgets, widgetOrder })
-      }
-
       const savedAlerts = localStorage.getItem("myhack:alerts")
       if (savedAlerts) {
         const parsed = JSON.parse(savedAlerts) as Partial<AlertPreferences>
@@ -263,16 +213,8 @@ export default function JalwaPredictionTool() {
         })
       }
 
-      const savedTheme = localStorage.getItem("myhack:theme-preferences")
-      if (savedTheme) {
-        const parsed = JSON.parse(savedTheme) as { accent?: string }
-        if (parsed.accent && /^#[\da-f]{6}$/i.test(parsed.accent)) setAccentColor(parsed.accent)
-      }
-
       const savedSidebarState = localStorage.getItem("black-diamond:sidebar-collapsed")
       if (savedSidebarState === "true") setSidebarCollapsed(true)
-      const savedMotion = localStorage.getItem("black-diamond:motion-enabled")
-      if (savedMotion === "false") setMotionEnabled(false)
       const savedRefreshInterval = Number(localStorage.getItem("black-diamond:refresh-seconds"))
       if ([10, 30, 60].includes(savedRefreshInterval)) setDataRefreshSeconds(savedRefreshInterval)
     } catch (loadError) {
@@ -287,21 +229,11 @@ export default function JalwaPredictionTool() {
 
   useEffect(() => {
     if (!mounted) return
-    document.documentElement.classList.toggle("motion-disabled", !motionEnabled)
-    localStorage.setItem("black-diamond:motion-enabled", String(motionEnabled))
-  }, [motionEnabled, mounted])
-
-  useEffect(() => {
-    if (!mounted) return
     localStorage.setItem("black-diamond:refresh-seconds", String(dataRefreshSeconds))
     window.dispatchEvent(new CustomEvent("blackDiamondRefreshIntervalChanged", {
       detail: dataRefreshSeconds * 1000,
     }))
   }, [dataRefreshSeconds, mounted])
-
-  useEffect(() => {
-    if (mounted) localStorage.setItem("myhack:dashboard", JSON.stringify(dashboardPreferences))
-  }, [dashboardPreferences, mounted])
 
   useEffect(() => {
     if (mounted) localStorage.setItem("myhack:alerts", JSON.stringify(alerts))
@@ -370,33 +302,6 @@ export default function JalwaPredictionTool() {
       new Notification("Data synchronization failed", { body: error })
     }
   }, [error, alerts.syncFailure, notificationPermission])
-
-  const toggleWidget = (widgetId: string, checked: boolean) => {
-    setDashboardPreferences((current) => ({
-      ...current,
-      visibleWidgets: checked
-        ? [...current.visibleWidgets, widgetId]
-        : current.visibleWidgets.filter((id) => id !== widgetId),
-    }))
-  }
-
-  const moveWidget = (widgetId: string, direction: -1 | 1) => {
-    setDashboardPreferences((current) => {
-      const index = current.widgetOrder.indexOf(widgetId)
-      const target = index + direction
-      if (index < 0 || target < 0 || target >= current.widgetOrder.length) return current
-      const widgetOrder = [...current.widgetOrder]
-      ;[widgetOrder[index], widgetOrder[target]] = [widgetOrder[target], widgetOrder[index]]
-      return { ...current, widgetOrder }
-    })
-  }
-
-  const applyTheme = (themeId: string, selectedAccent = accentColor) => {
-    const preset = THEME_PRESETS.find((item) => item.id === themeId)
-    if (!preset) return
-    setAccentColor(selectedAccent)
-    setPersonalPreferences({ themeId, isDark: preset.isDark, accent: selectedAccent })
-  }
 
   const filteredResults = useMemo(() => {
     const query = historySearch.trim().toLowerCase()
@@ -509,10 +414,10 @@ export default function JalwaPredictionTool() {
             <span>DUPLICATES REMOVED: {historyAudit.duplicateCount}</span>
             <span>SOURCE ADVERTISED: {historyAudit.sourceTotalCount}</span>
             <span>PAGES FETCHED: {historyAudit.pagesFetched || "cached"}</span>
-            {historyAudit.paginationIssue && <span role="alert" className="col-span-full text-destructive">PAGINATION INCOMPLETE: {historyAudit.paginationIssue}</span>}
+            {historyAudit.paginationIssue && <span role="alert" className="col-span-full text-destructive">Some history data couldn&apos;t be loaded. Please sync again shortly.</span>}
           </div>
         )}
-        {periodLifecycle?.errorReason && <p role="alert" className="mt-3 text-sm text-destructive">PERIOD ERROR: {periodLifecycle.errorReason}</p>}
+        {periodLifecycle?.errorReason && <p role="alert" className="mt-3 text-sm text-destructive">Live period details are temporarily unavailable. Please try syncing again shortly.</p>}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-background/40 p-4">
           <div>
             <p className="mb-1 text-xs uppercase tracking-wider text-muted-foreground">Latest actual result</p>
@@ -586,19 +491,17 @@ export default function JalwaPredictionTool() {
     ),
   }
 
-  const sortedDashboardWidgets = dashboardPreferences.widgetOrder
-    .filter((id) => dashboardPreferences.visibleWidgets.includes(id))
-    .filter((id) => id === "prediction")
-    .map((id) => <div key={id} className={`dashboard-widget dashboard-widget--${id}`}>{dashboardWidgets[id]}</div>)
-    .filter(Boolean)
+  const sortedDashboardWidgets = [
+    <div key="prediction" className="dashboard-widget dashboard-widget--prediction">
+      {dashboardWidgets.prediction}
+    </div>,
+  ]
 
   const pageContent: Record<View, React.ReactNode> = {
     dashboard: (
       <div className="dashboard-overview space-y-5 page-enter">
         <PageHeading eyebrow="Prediction" title="Prediction Panel" description="Next-round prediction and recent history for the selected session." />
-        {sortedDashboardWidgets.length ? <div className="dashboard-widget-grid">{sortedDashboardWidgets}</div> : (
-          <EmptyState title="Your dashboard is clear" description="Choose widgets in Settings to restore your Prediction Panel." />
-        )}
+        <div className="dashboard-widget-grid">{sortedDashboardWidgets}</div>
       </div>
     ),
     predictions: (
@@ -802,29 +705,10 @@ export default function JalwaPredictionTool() {
     ),
     settings: (
       <div className="space-y-5 page-enter">
-        <PageHeading eyebrow="Preferences" title="Settings" description="Personal dashboard and appearance preferences are saved in this browser." />
+        <PageHeading eyebrow="Preferences" title="Settings" description="Manage interface sound and live-data refresh." />
         <section className="dashboard-card p-5">
-          <SectionHeading eyebrow="Smart dashboard builder" title="Arrange your overview" />
-          <div className="space-y-2">
-            {dashboardPreferences.widgetOrder.map((widgetId, index) => {
-              const widget = DASHBOARD_WIDGETS.find((item) => item.id === widgetId)
-              if (!widget) return null
-              return <div key={widgetId} className="flex items-center justify-between gap-3 rounded-lg border border-border/70 p-3"><label className="flex min-w-0 items-center gap-3 text-sm"><Switch checked={dashboardPreferences.visibleWidgets.includes(widgetId)} onCheckedChange={(checked) => toggleWidget(widgetId, checked)} /><span>{widget.label}</span></label><div className="flex gap-1"><Button variant="ghost" size="icon" aria-label={`Move ${widget.label} up`} disabled={index === 0} onClick={() => moveWidget(widgetId, -1)}><ChevronLeft className="h-4 w-4 rotate-90" /></Button><Button variant="ghost" size="icon" aria-label={`Move ${widget.label} down`} disabled={index === dashboardPreferences.widgetOrder.length - 1} onClick={() => moveWidget(widgetId, 1)}><ChevronRight className="h-4 w-4 rotate-90" /></Button></div></div>
-            })}
-          </div>
-        </section>
-        <section className="dashboard-card p-5">
-          <SectionHeading eyebrow="Theme studio" title="Appearance" />
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {THEME_PRESETS.map((preset) => <button key={preset.id} onClick={() => applyTheme(preset.id)} aria-pressed={currentThemeId === preset.id} className={`rounded-xl border p-4 text-left transition-colors hover:border-primary ${currentThemeId === preset.id ? "border-primary bg-primary/10" : "border-border bg-background/40"}`}><span className="mb-3 block h-8 rounded-md" style={{ background: `linear-gradient(120deg, ${preset.accent}, ${preset.id === "glassmorphism" ? "#dbeafe" : "#101726"})` }} /><span className="flex items-center justify-between font-medium">{preset.label}{currentThemeId === preset.id && <Check className="h-4 w-4 text-primary" />}</span></button>)}
-          </div>
-          <label className="mt-5 flex items-center gap-3 text-sm"><span>Accent colour</span><input aria-label="Accent colour" type="color" value={accentColor} onChange={(event) => applyTheme(currentThemeId, event.target.value)} className="h-10 w-14 cursor-pointer rounded border border-border bg-transparent p-1" /><span className="font-mono text-xs text-muted-foreground">{accentColor}</span></label>
-          <p className="mt-3 text-xs text-muted-foreground">Theme preference is local to this browser and does not change the admin-managed site theme.</p>
-        </section>
-        <section className="dashboard-card p-5">
-          <SectionHeading eyebrow="Motion and sound" title="Interaction preferences" />
+          <SectionHeading eyebrow="Sound and refresh" title="Interaction preferences" />
           <AlertToggle checked={soundSettings.enabled} onCheckedChange={(enabled) => updateSoundSettings({ enabled })} title="Interface sounds" description="Play subtle sound effects for interface interactions." />
-          <AlertToggle checked={motionEnabled} onCheckedChange={setMotionEnabled} title="Interface motion" description="Use subtle transitions and panel entrances. Turn this off for a static interface." />
           <label className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
             <span><span className="block font-medium text-foreground">Data refresh interval</span><span className="text-xs text-muted-foreground">Applies to live history polling in this browser.</span></span>
             <select value={dataRefreshSeconds} onChange={(event) => setDataRefreshSeconds(Number(event.target.value))} className="h-10 rounded-md border border-input bg-background px-3 text-sm text-foreground">
@@ -833,7 +717,7 @@ export default function JalwaPredictionTool() {
               <option value={60}>Every minute</option>
             </select>
           </label>
-          <p className="mt-4 text-xs text-muted-foreground">Reduced-motion preferences from your operating system are always respected.</p>
+          <p className="mt-4 text-xs text-muted-foreground">Site appearance is managed by administrators. Reduced-motion preferences from your device are respected automatically.</p>
         </section>
       </div>
     ),
@@ -881,7 +765,7 @@ export default function JalwaPredictionTool() {
   const activeItem = NAV_ITEMS.find((item) => item.id === activeView) ?? NAV_ITEMS[0]
 
   return (
-    <div className="black-diamond-surface min-h-screen text-foreground">
+    <div className="black-diamond-surface bd-user-overhaul min-h-screen text-foreground">
       {resultReveal && (
         <aside
           key={resultReveal.period}
@@ -933,6 +817,17 @@ export default function JalwaPredictionTool() {
                     {!sidebarCollapsed && id === "notifications" && error && <span className="h-2 w-2 rounded-full bg-destructive" />}
                   </button>
                 ))}
+                {groupLabel === "Account" && (
+                  <Link
+                    href="/about"
+                    aria-label="About the Developer"
+                    title={sidebarCollapsed ? "About the Developer" : undefined}
+                    className={`flex min-h-10 items-center rounded-lg border border-transparent px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground ${sidebarCollapsed ? "justify-center" : "gap-3"}`}
+                  >
+                    <Gem className="h-4 w-4 shrink-0" />
+                    {!sidebarCollapsed && <span className="min-w-0 flex-1 truncate">About the Developer</span>}
+                  </Link>
+                )}
               </div>
             ))}
             <div className="space-y-1 pt-3">
@@ -972,6 +867,11 @@ export default function JalwaPredictionTool() {
           </header>
 
           <main className="bd-main mx-auto max-w-360 space-y-5 px-4 py-5 sm:px-6 sm:py-7 lg:px-8">
+            {appearanceError && (
+              <p role="status" className="rounded-xl border border-amber-400/25 bg-amber-400/8 px-4 py-2.5 text-xs text-amber-100">
+                The standard appearance is active while shared design settings reconnect.
+              </p>
+            )}
             {activeView !== "dashboard" && activeView !== "predictions" && activeView !== "history" && (
               <>
                 <div className="bd-sync-strip flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-card/60 px-4 py-3">
@@ -986,7 +886,12 @@ export default function JalwaPredictionTool() {
             )}
             <div className={`page-view page-view--${activeView}`}>{pageContent[activeView]}</div>
             <footer className="border-t border-border/70 pt-3 text-[10px] text-muted-foreground">
-              <p>Past outcomes do not guarantee future results.</p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p>Past outcomes do not guarantee future results.</p>
+                <Link href="/about" className="font-medium text-primary/80 transition-colors hover:text-primary">
+                  About the developer
+                </Link>
+              </div>
             </footer>
           </main>
         </div>
@@ -1009,6 +914,9 @@ export default function JalwaPredictionTool() {
                 <Icon className="h-4 w-4 shrink-0" />{label}
               </button>
             ))}
+            <Link href="/about" onClick={() => setMobileMoreOpen(false)} className="flex min-h-12 items-center gap-3 rounded-xl border border-border bg-background/50 px-3 text-xs font-medium text-muted-foreground">
+              <Gem className="h-4 w-4 shrink-0" />About the Developer
+            </Link>
             <Link href="/wingo-1m" onClick={() => setMobileMoreOpen(false)} className="flex min-h-12 items-center gap-3 rounded-xl border border-border bg-background/50 px-3 text-xs font-medium text-muted-foreground"><Activity className="h-4 w-4" />WinGo 1M</Link>
           </nav>
         </SheetContent>
